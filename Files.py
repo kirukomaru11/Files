@@ -174,7 +174,10 @@ class Window(Window):
                 if exists(flatpak_data):
                     a = flatpak_data
                     global TRASH
-                    TRASH = Path(d, "Trash")
+                    if GLib.getenv("TRASH"):
+                        TRASH = Path(ROOT, GLib.getenv("TRASH"))
+                    else:
+                        TRASH = Path(d, "Trash")
                 else:
                     a = Path(DATA, "Files", "data")
                 Window.data = Data(a, DATA_INIT)
@@ -731,7 +734,7 @@ class Info(Gio.FileInfo):
     @content_type.setter
     def content_type(self, value): self.set_content_type(value)
 
-    @GObject.Property(type=int)
+    @GObject.Property(type=GObject.GType.from_name("gint64"))
     def size(self): return self.get_size() if self.has_attribute("standard::size") else 0
 
     @size.setter
@@ -2211,9 +2214,11 @@ class FileDialog(Window):
     def accept_label_bind(b, v): return v or "Accept"
 
 HOST_PREFIX = "/run/host/root"
-if FLATPAK_ID:
-    TRASH = Path(HOST_PREFIX, TRASH)
 ROOT = HOST_PREFIX if FLATPAK_ID else SEPARATOR
+if FLATPAK_ID:
+    TRASH = Path(ROOT, GLib.getenv("TRASH") or TRASH)
+elif GLib.getenv("TRASH"):
+    TRASH = GLib.getenv("TRASH")
 MAIN_HOME = Path(ROOT, HOME) if FLATPAK_ID else HOME
 
 def display(p):
