@@ -1848,7 +1848,7 @@ class Properties(PopupDialog):
                 if infos[0].is_archived:
                     size = GLib.format_size(infos[0].size)
                 else:
-                    size = GLib.spawn_command_line_sync(f"du -s \"{self.path}\"")[1].decode().strip().rsplit("\n", 1)[-1].split("\t", 1)[0]
+                    size = Spawner(["du", "-s", self.path], host=False).output.strip().rsplit("\n", 1)[-1].split("\t", 1)[0]
                 if size.isdigit():
                     size = GLib.format_size(int(size) * 1000)
                 if self.cancellable.is_cancelled(): return
@@ -1862,13 +1862,13 @@ class Properties(PopupDialog):
                 row.add_suffix(spinner)
                 Task.invoke(self.group.add, row)
                 size = 0
+                s = []
                 for i in infos:
-                    if not i.is_archived and i.is_dir:
-                        s = GLib.spawn_command_line_sync(f"du -s \"{i.path}\"")[1].decode().strip().rsplit("\n", 1)[-1].split("\t", 1)[0]
-                        if s.isdigit():
-                            size += int(s) * 1000
+                    if not i.is_archived and i.is_dir: s.append(i.path)
                     else:
                         size += i.size
+                if s:
+                    size += sum(int(i.split("\t", 1)[0]) * 1000 for i in Spawner(["du", "-s", *s], host=False).output.strip().rsplit("\n", 1))
                 if self.cancellable.is_cancelled(): return
                 Task.invoke(row.remove, spinner)
                 Task.invoke(row.add_suffix, Gtk.Label(label=GLib.format_size(size)))
