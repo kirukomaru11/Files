@@ -1541,7 +1541,9 @@ class Operation(ListObject):
                         Task.invoke(setattr, self, "progress", copied / total if total else 1)
                 v.close()
             for i in dirs: make_dirs(Path(new, i.split(old, 1)[-1]))
-        elif is_link(old): copy(old, new)
+        elif is_link(old):
+            copy(old, new)
+            self.progress = 1
         else:
             with open(old, "rb") as src, open(new, "wb") as dst:
                 total = fstat(src.fileno()).st_size
@@ -2213,8 +2215,6 @@ class FileDialog(Window):
     @staticmethod
     def accept_label_bind(b, v): return v or "Accept"
 
-HOST_PREFIX = "/run/host/root"
-ROOT = HOST_PREFIX if FLATPAK_ID else SEPARATOR
 if FLATPAK_ID:
     TRASH = Path(ROOT, GLib.getenv("TRASH") or TRASH)
 elif GLib.getenv("TRASH"):
@@ -2224,7 +2224,7 @@ MAIN_HOME = Path(ROOT, HOME) if FLATPAK_ID else HOME
 def display(p):
     if isinstance(p, Gio.File):
         p = p.peek_path()
-    return p.split(HOST_PREFIX, 1)[-1] if FLATPAK_ID else p
+    return p.split(ROOT, 1)[-1] if FLATPAK_ID else p
 
 def open_files(files):
     if not Window.current: Window()
