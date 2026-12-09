@@ -36,11 +36,14 @@ class Window(Window):
     def __init__(self, standalone=False, multiple=True, tabs=None, **kwargs):
         tabs = tabs or []
         self.__class__.data_init()
-        for k, v in {"Sort": "Alphabetical", "Icon Size": 128, "Show Names": True, "Thumbnails": False, "Default Width": 360, "Default Height": 600, "Maximized": False, "Fullscreen": False }.items():
+        for k, v in {"View Mode": "Grid", "Sort": "Alphabetical", "Icon Size": 128, "Show Names": True, "Thumbnails": False, "Default Width": 360, "Default Height": 600, "Maximized": False, "Fullscreen": False }.items():
             name = k.lower().replace(" ", "-")
             if not App.default.lookup_action(name):
                 Settings.persist_action(App.default, name, k, v)
-                if name == "sort": App.default.lookup_action(name).connect("notify::state", sort_reload)
+                if name == "sort":
+                    App.default.lookup_action(name).connect("notify::state", sort_reload)
+                    sort_reload()
+                if name == "view-mode": App.default.lookup_action(name).connect("notify::state", view_mode_reload)
         super().__init__(**kwargs)
         self.connect("close-request", self.__class__.handle_close)
         if not APP_CSS in App.default.css:
@@ -58,23 +61,36 @@ class Window(Window):
         self.entry_prompt.set_default_response("confirm")
         self.search = Search()
         self.wide, self.narrow = [Adw.ToolbarView(content=Adw.LayoutSlot.new("content")) for _ in range(2)]
+        for i in self.wide:
+            if "bottom-bar" in i.get_css_classes(): i.set_visible(False)
         self.next_button = Button(sensitive=False, icon_name="go-next", tooltip_text="Next", callback=Tab.nav_history)
         self.prev_button = Button(sensitive=False, icon_name="go-previous", tooltip_text="Back", callback=Tab.nav_history)
         default_popover = Gtk.PopoverMenu()
+        view_mode = Gtk.Box(css_name="view-mode")
+        view_mode.append(Gtk.Label(label="View Mode", xalign=0))
+        box = Gtk.Box(css_classes=["linked"], hexpand=True, halign=Gtk.Align.END)
+        for a, b in (("Grid", "view-grid-symbolic"), ("List", "view-list-symbolic")):
+            i = Button(callback=self.__class__.toggle_view_mode, t=Gtk.ToggleButton, icon_name=b, tooltip_text=a)
+            i.add_css_class("flat")
+            box.append(i)
+        s = App.default.lookup_action("view-mode").get_state().unpack()
+        for i in box: i.set_active(i.get_tooltip_text() == s)
+        box.get_last_child().set_group(box.get_first_child())
+        view_mode.append(box)
         icon_size = Gtk.Box(css_name="icon-size")
         icon_size.append(Gtk.Label(label="Icon Size", xalign=0))
-        box = Gtk.Box(hexpand=True, halign=Gtk.Align.END)
+        box = Gtk.Box(css_classes=["linked"], hexpand=True, halign=Gtk.Align.END)
         for i in (Button(callback=self.__class__.button_action, icon_name="zoom-out", tooltip_text="Smaller"), Button(callback=self.__class__.button_action, icon_name="zoom-in", tooltip_text="Larger")):
             i.add_css_class("flat")
             box.append(i)
         icon_size.append(box)
-        m = {"New Window": "win.new-window", "Open Trash": "win.context::Open Trash", "Reopen Closed Tab": "win.reopen-tab", "!": Menu({"Icon Size": "custom::size", "Show Names": "show-names", "Thumbnails": "thumbnails", **dict(("Sort by " + it, f"sort::{it}") for it in ("Alphabetical", "Modified", "Content Type", "Size"))})}
-        if self.standalone:
-            del m["New Window"]
+        m = {"New Window": "win.new-window", "Open Trash": "win.context::Open Trash", "Reopen Closed Tab": "win.reopen-tab", "!": Menu({"View Mode": "custom::view-mode", "Icon Size": "custom::size", "Show Names": "show-names", "Thumbnails": "thumbnails", **dict(("Sort by " + it, f"sort::{it}") for it in ("Alphabetical", "Modified", "Content Type", "Size"))})}
+        if self.standalone: del m["New Window"]
         menu = Menu(m)
         if not self.standalone:
             menu = Menu({"!a": menu, "!b": App.default.default_menu})
         default_popover.set_menu_model(menu)
+        default_popover.add_child(view_mode, "view-mode")
         default_popover.add_child(icon_size, "size")
         self.menu = Button(t=Gtk.MenuButton, popover=default_popover, tooltip_text="Menu", icon_name="open-menu")
         self.multi = Adw.MultiLayoutView()
@@ -133,6 +149,11 @@ class Window(Window):
         else:
             self.change_fullscreen()
             self.present()
+
+    @staticmethod
+    def toggle_view_mode(b, *_):
+        if not b.get_root() or not b.get_active(): return
+        App.default.lookup_action("view-mode").set_state(get_variant(b.get_tooltip_text()))
 
     def handle_close(self):
         for i in self.view:
@@ -331,9 +352,9 @@ class Window(Window):
                 Tab(path=Search.get_button_path(button))
                 return
         if b == 3:
-            item = w.get_ancestor(GridItem)
+            item = w.get_ancestor(ListItem)
             if item:
-                item = item.info
+                item = item.item
             else:
                 item = None
             view = w.get_ancestor(View)
@@ -342,29 +363,29 @@ class Window(Window):
             all_items = [i for i in view.get_items()]
             items = [i for i in view.get_selected()]
             menu = Menu()
-            me = {"Actions": ["Unselect All" if len(all_items) == len(items) else "Select All"] if isinstance(view.selection, Gtk.MultiSelection) and len(all_items) > 1 else [], "Clipboard": ["Cut", "Copy", "Move to...", "Copy to..."], "Danger": ["Delete" if Gdk.ModifierType.SHIFT_MASK in state or view.info.is_trash or item and item.is_trash else "Trash"], "Rest": ["Properties"]}
+            me = {"Actions": ["Unselect All" if len(all_items) == len(items) else "Select All"] if isinstance(view.selection, Gtk.MultiSelection) and len(all_items) > 1 else [], "Clipboard": ["Cut", "Copy", "Move to...", "Copy to..."], "Danger": ["Delete" if Gdk.ModifierType.SHIFT_MASK in state or view.item.is_trash or item and item.is_trash else "Trash"], "Rest": ["Properties"]}
             if len(items) == 1: me["Danger"].insert(0, "Rename")
             self.context = self.context or Context()
             if any(i.is_archived for i in items):
                 me["Clipboard"] = ["Copy", "Copy to..."]
             if item:
-                self.context.widget = w.get_ancestor(GridItem)
+                self.context.widget = w.get_ancestor(ListItem)
                 if item.is_dir or item.is_archived or item.is_dir_link:
                     if Gdk.ModifierType.SHIFT_MASK in state: me["Actions"].insert(0, "Open")
                     else: me["Actions"].insert(0, "Open in New Tab")
-                    if not view.info.is_archived and any(i.is_copy or i.is_cut for i in Info.files): me["Clipboard"].append("Paste")
+                    if not view.item.is_archived and any(i.is_copy or i.is_cut for i in Info.files): me["Clipboard"].append("Paste")
                 elif not item.is_archived: me["Actions"].insert(0, "Open")
                 if item.is_archived:
                     del me["Danger"]
                 if not any(i.is_archived for i in items): me["Actions"].append("Compress")
             else:
                 if any(i.is_copy or i.is_cut for i in Info.files): me["Clipboard"].append("Paste")
-                ex = view.info.exists if view.info else False
-                if not ex or view.info.is_mountpoint or view.info.is_trash or view.info.is_archived:
+                ex = view.item.exists if view.item else False
+                if not ex or view.item.is_mountpoint or view.item.is_trash or view.item.is_archived:
                     me["Clipboard"] = []
                 del me["Danger"]
                 me["Rest"].insert(0, "Reload")
-                if not (not ex or view.info.is_trash or view.info.is_archived): me["Rest"].insert(0, "New")
+                if not (not ex or view.item.is_trash or view.item.is_archived): me["Rest"].insert(0, "New")
                 self.context.widget = view
                 if Gdk.ModifierType.SHIFT_MASK in state and not view.is_archived: me["Actions"].insert(0, "Open")
             for k, v in me.items():
@@ -382,12 +403,12 @@ class Window(Window):
                 else: menu.append_submenu(k, Menu(dict((i, f"win.context::{i.strip('.')}") for i in v)))
             self.context.set_menu_model(menu)
             self.show_popover_at_widget(self.context, view, x, y)
-        elif b == 2 and w.get_ancestor(GridItem):
-            info = w.get_ancestor(GridItem).info
+        elif b == 2 and w.get_ancestor(ListItem):
+            info = w.get_ancestor(ListItem).item
             if info.is_dir or info.is_archive or info.is_dir_link:
                 w.get_ancestor(View).select(info, unselect=not Gdk.ModifierType.SHIFT_MASK in state and not Gdk.ModifierType.CONTROL_MASK in state)
-                Context.action(widget=w.get_ancestor(GridItem), action="Open in New Tab")
-        elif b == 1 and not Gdk.ModifierType.SHIFT_MASK in state and not Gdk.ModifierType.CONTROL_MASK in state and not w.get_ancestor(GridItem) and w.get_ancestor(View): w.get_ancestor(View).selection.unselect_all()
+                Context.action(widget=w.get_ancestor(ListItem), action="Open in New Tab")
+        elif b == 1 and not Gdk.ModifierType.SHIFT_MASK in state and not Gdk.ModifierType.CONTROL_MASK in state and not w.get_ancestor(ListItem) and w.get_ancestor(View): w.get_ancestor(View).selection.unselect_all()
 
     def update_css_size(self, b):
         if not self.get_current_breakpoint(): self.add_css_class("small")
@@ -416,10 +437,10 @@ class Window(Window):
     def on_drag_source_prepare(e, x, y):
         self = e.get_widget().get_root()
         w = self.pick(x, y, Gtk.PickFlags.DEFAULT)
-        w = w.get_ancestor(GridItem) if w else None
+        w = w.get_ancestor(ListItem) if w else None
         e.files = c = None
         if w:
-            w.get_ancestor(View).select(w.info, unselect=False)
+            w.get_ancestor(View).select(w.item, unselect=False)
             e.files = [i for i in w.get_ancestor(View).get_selected()]
             if e.files:
                 if Gdk.ModifierType.CONTROL_MASK in e.get_current_event_state() or any(i.is_archived for i in e.files): e.set_actions(Gdk.DragAction.COPY)
@@ -455,10 +476,10 @@ class Window(Window):
         w = getattr(self, "highlight", None)
         if w: w.remove_css_class("highlight")
         h = self.pick(x, y, Gtk.PickFlags.DEFAULT)
-        h = (h.get_ancestor(GridItem) or h.get_ancestor(View)) if h else None
+        h = (h.get_ancestor(ListItem) or h.get_ancestor(View)) if h else None
         tab = self.view.get_selected_page().get_child()
-        if not tab or isinstance(tab.get_child(), View) and (tab.get_child().info.is_archived or tab.get_child().extra_status.get_visible()): return Gdk.DragAction.NONE
-        if h and h.info.is_dir:
+        if not tab or isinstance(tab.get_child(), View) and (tab.get_child().item.is_archived or tab.get_child().extra_status.get_visible()): return Gdk.DragAction.NONE
+        if h and h.item.is_dir:
             self.highlight = h
             h.add_css_class("highlight")
         else:
@@ -471,7 +492,7 @@ class Window(Window):
         w = getattr(self, "highlight", None)
         if not w: return
         tab = w.get_ancestor(Tab)
-        file = Gio.File.new_for_path(w.info.path)
+        file = Gio.File.new_for_path(w.item.path)
         w.remove_css_class("highlight")
         self.highlight = None
         if isinstance(v, Gio.File):
@@ -856,7 +877,7 @@ class Info(Gio.FileInfo):
             e[0] = f.enumerate_children_finish(r)
         except Exception as ex:
             e[0] = ex
-        e[1].event.set()
+        if getattr(e[1], "event", None): e[1].event.set()
 
     @staticmethod
     def do_parse(enumerator, b, e):
@@ -868,7 +889,7 @@ class Info(Gio.FileInfo):
             files = []
         e[0].extend(files)
         if len(files) == 10000: enumerator.next_files_async(10000, GLib.PRIORITY_DEFAULT, e[1], Info.do_parse, e)
-        else: e[1].event.set()
+        elif getattr(e[1], "event", None): e[1].event.set()
 
     def __new__(cls, info=False, do_info=True, **kwargs):
         kwargs["path"] = kwargs["path"].rstrip("/")
@@ -897,25 +918,14 @@ class Info(Gio.FileInfo):
 
     def modified_expression(self): return self.modification.to_unix()
 
-    def get_sorter():
-        s = App.default.lookup_action("sort").get_state().unpack()
-        sor = Info.alphabetical_sort
-        if s == "Content Type":
-            sor = Info.content_type_sort
-        if s == "Modified":
-            sor = Info.modified_sort
-        if s == "Size":
-            sor = Info.size_sort
-        sorter = Gtk.MultiSorter()
-        sorter.append(Info.folder_sort)
-        sorter.append(sor)
-        return sorter
     folder_sort = Gtk.CustomSorter()
     def do_folder_sort(a, b, d):
         a_dir = a.is_dir
         if a_dir != b.is_dir: return -1 if a_dir else 1
         return 0
     folder_sort.set_sort_func(do_folder_sort)
+    sorter = Gtk.MultiSorter()
+    sorter.append(folder_sort)
 
     def do_icon(self, *_):
         try:
@@ -977,9 +987,8 @@ class View(Gtk.Overlay):
     folder_filter = Gtk.FileFilter()
     folder_filter.add_mime_type("inode/directory")
     filters = GObject.Property(type=Gtk.AnyFilter)
-    sorter = GObject.Property(type=Gtk.Sorter)
 
-    info = GObject.Property(type=Info)
+    item = GObject.Property(type=GObject.Object)
 
     selection = GObject.Property(type=Gtk.SelectionModel)
 
@@ -1011,37 +1020,50 @@ class View(Gtk.Overlay):
         self.add_overlay(self.extra_status)
         self.selection = Gtk.MultiSelection() if multiple else Gtk.SingleSelection(can_unselect=True, autoselect=False)
         filters = Gtk.EveryFilter()
-        f = Gtk.BoolFilter(expression=Gtk.ClosureExpression.new(bool, self.__class__.child_filter_expression, [Gtk.PropertyExpression.new(self.__class__, Gtk.ObjectExpression.new(self), "info"), Gtk.PropertyExpression.new(self.__class__, Gtk.ObjectExpression.new(self), "search")]))
+        f = Gtk.BoolFilter(expression=Gtk.ClosureExpression.new(bool, self.__class__.child_filter_expression, [Gtk.PropertyExpression.new(self.__class__, Gtk.ObjectExpression.new(self), "item"), Gtk.PropertyExpression.new(self.__class__, Gtk.ObjectExpression.new(self), "search")]))
         filters.append(f)
         self.filters = Gtk.AnyFilter()
         self.filters.append(self.__class__.folder_filter)
         self.filters.append(self.__class__.any_filter)
         filters.append(self.filters)
         filter = Gtk.FilterListModel(filter=filters)
-        sort = Gtk.SortListModel(model=filter)
-        self.bind_property("sorter", sort, "sorter", DEFAULT_BIND)
-        self.selection.set_model(sort)
-        if columnview:
+        self.selection.set_model(Gtk.SortListModel(sorter=Info.sorter, model=filter))
+        self.set_child(Gtk.ScrolledWindow())
+        self.spinner.bind_property("visible", self.get_child(), "visible", INVERT_BIND)
+        self.sync_view()
+        if hasattr(root, "setup_filters"): root.setup_filters(self)
+        self.selection.connect("notify::n-items", self.__class__.sync_status, self)
+        Task.invoke(setattr, self, "path", path)
+
+    def sync_view(self):
+        self.gridview = self.columnview = None
+        s = App.default.lookup_action("view-mode").get_state().unpack()
+        if s == "List":
+            s = Info.sorter[-1]
             self.columnview = Gtk.ColumnView(enable_rubberband=True, model=self.selection)
             for k, v in ColumnItem.columns.items():
                 c = Gtk.ColumnViewColumn.new(k, v)
-                c.set_properties(expand=True, resizable=True)
+                c.set_properties(sorter=v.sorter, expand=True, resizable=True)
                 self.columnview.append_column(c)
+                if v.sorter == s: self.columnview.sort_by_column(c, Gtk.SortType.ASCENDING)
             self.columnview.action_set_enabled("list.select-all", False)
             self.columnview.connect("activate", self.__class__.selection_activate)
-            self.columnview.set_css_classes(["navigation-sidebar"])
-            sw = Gtk.ScrolledWindow(child=self.columnview)
+            self.columnview.set_css_classes([])
+            self.columnview.get_sorter().connect("notify::primary-sort-order", self.__class__.sort_changed, self)
         else:
             self.gridview = Gtk.GridView(enable_rubberband=True, max_columns=50, model=self.selection, factory=GridItem.factory)
             self.gridview.action_set_enabled("list.select-all", False)
             self.gridview.connect("activate", self.__class__.selection_activate)
             self.gridview.set_css_classes([])
-            sw = Gtk.ScrolledWindow(child=self.gridview)
-        self.spinner.bind_property("visible", sw, "visible", INVERT_BIND)
-        self.set_child(sw)
-        if hasattr(root, "setup_filters"): root.setup_filters(self)
-        self.selection.connect("notify::n-items", self.__class__.sync_status, self)
-        Task.invoke(setattr, self, "path", path)
+        self.get_child().set_child(self.columnview or self.gridview)
+
+    @staticmethod
+    def sort_changed(columnviewsorter, param, self):
+        if getattr(Info, "sorter_syncing", False): return
+        sorter = Gtk.MultiSorter()
+        sorter.append(Info.folder_sort)
+        sorter.append(columnviewsorter)
+        self.selection.get_model().set_sorter(sorter)
 
     @staticmethod
     def selection_activate(g, p):
@@ -1075,7 +1097,7 @@ class View(Gtk.Overlay):
         if not self.path:
             Task.invoke(setattr, self, "path", "/")
             return
-        self.info = Info(path=self.path) if self.path else None
+        self.item = Info(path=self.path) if self.path else None
         if load: self.load()
 
     def search_changed(self, p=None): self.load()
@@ -1109,8 +1131,8 @@ class View(Gtk.Overlay):
 
     def do_load(self):
         extra = False
-        if self.info.is_archive or self.info.is_archived or "|/" in self.path and exists(Info.get_archive(self.path, e=True)):
-            archive = Info(path=self.path if self.info.is_archive else Info.get_archive(self.info.path, True))
+        if self.item.is_archive or self.item.is_archived or "|/" in self.path and exists(Info.get_archive(self.path, e=True)):
+            archive = Info(path=self.path if self.item.is_archive else Info.get_archive(self.item.path, True))
             if archive.exists:
                 d = getattr(archive, "archive_modified", None)
                 if not (d and d == archive.modification.to_unix()):
@@ -1125,7 +1147,7 @@ class View(Gtk.Overlay):
                         extra = True
             else:
                 extra = True
-        elif self.info and self.info.is_dir or self.info.is_dir_link:
+        elif self.item and self.item.is_dir or self.item.is_dir_link:
             try:
                 Info.parse_dir(self.path, search=self.search.lower() if self.search else False, cancellable=self.cancellable)
             except Exception as e:
@@ -1142,7 +1164,7 @@ class View(Gtk.Overlay):
         Task.invoke(Info.files.replace, [i for i in Info.files if not i.path.startswith(self.path) or i.is_archived or i.exists])
         Task.invoke(self.selection.get_model().get_model().set_model, Info.files)
         Task.invoke(self.spinner.set_visible, False)
-        Task.invoke(setattr, self, "sorter", Info.get_sorter())
+        Task.invoke(setattr, self, "sorter", Info.sorter)
         self.changing = False
         Task.invoke(self.sync_status, extra=extra)
         if self.get_root():
@@ -1266,7 +1288,7 @@ class ColumnItem:
             box.append(o)
             box.append(Gtk.Label(single_line_mode=True, ellipsize=Pango.EllipsizeMode.END))
         else:
-            child = Gtk.Label(single_line_mode=True, ellipsize=Pango.EllipsizeMode.END)
+            child = Gtk.Label(single_line_mode=True, ellipsize=Pango.EllipsizeMode.END, css_classes=["dimmed"])
         ListItem.__init__(self, child=child)
 
     @staticmethod
@@ -1284,10 +1306,13 @@ class ColumnItem:
 
 for i in ("Name", "Content Type", "Modification Time", "Size"):
     ColumnItem.columns[i] = type(i.replace(" ", ""), (ListItem,), {"__init__": ColumnItem.init, "bind": ColumnItem.bind}).factory
+ColumnItem.columns["Name"].sorter = Info.alphabetical_sort
+ColumnItem.columns["Content Type"].sorter = Info.content_type_sort
+ColumnItem.columns["Modification Time"].sorter = Info.modified_sort
+ColumnItem.columns["Size"].sorter = Info.size_sort
 
 class GridItem(ListItem):
     parent_options = False
-    info = GObject.Property(type=Info)
     image = GObject.Property(type=Gtk.Image)
     label = GObject.Property(type=Gtk.Label)
     cut = GObject.Property(type=Gtk.Image)
@@ -1297,7 +1322,6 @@ class GridItem(ListItem):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         overlay = Gtk.Overlay(child=box)
         super().__init__(css_name="griditem", child=overlay)
-        self.bind_property("item", self, "info", DEFAULT_BIND)
         self.cut, self.copy = [Gtk.Image(css_classes=["blur-background"], halign=Gtk.Align.START, valign=Gtk.Align.START, icon_name=f"edit-{i}-symbolic", visible=False) for i in ("cut", "copy")]
         self.image = Gtk.Image()
         self.label = Gtk.Label(justify=Gtk.Justification.CENTER, halign=Gtk.Align.CENTER, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, ellipsize=Pango.EllipsizeMode.END)
@@ -1310,7 +1334,7 @@ class GridItem(ListItem):
         Gio.Application.get_default().lookup_action("show-names").bind_property("state", self.label, "visible", DEFAULT_BIND, unpack_bind)
 
     @staticmethod
-    def action_size_bind(b, v): return max(10, v / 10)
+    def action_size_bind(b, v): return max(18, v / 10)
 
     def bind(self):
         self.bindings.append(self.item.bind_property("path", self.image, "tooltip-text", DEFAULT_BIND, self.__class__.basename_bind))
@@ -1339,7 +1363,7 @@ class Context(Gtk.PopoverMenu):
             a = Gio.Application.get_default().lookup_action("icon-size")
             a.set_state(get_variant(a.get_state().unpack() + (-2 if "Smaller" in action else 2)))
             return
-        if not hasattr(widget, "info") or not action: return
+        if not hasattr(widget, "item") or not action: return
         if widget.get_root().entry_prompt.get_mapped(): widget.get_root().entry_prompt.close()
         if action == "Reload":
             if widget.get_ancestor(Tab): widget.get_ancestor(Tab).load(history=True)
@@ -1349,7 +1373,7 @@ class Context(Gtk.PopoverMenu):
         if action == "Unselect All": return view.selection.unselect_all()
         if action == "Select All": return view.selection.select_all()
         infos = [i for i in view.get_selected()]
-        if not infos: infos.append(widget.info)
+        if not infos: infos.append(widget.item)
         widget.get_root().prompt.infos = widget.get_root().entry_prompt.infos = infos
         if action.startswith("Open"):
             if "in New Tab" in action:
@@ -1358,7 +1382,7 @@ class Context(Gtk.PopoverMenu):
                 for i in infos: launch(display(i.path))
             return
         if action.startswith("New "):
-            widget.get_root().entry_prompt.infos = [view.info]
+            widget.get_root().entry_prompt.infos = [view.item]
             widget.get_root().entry_prompt.set_heading(action)
             widget.get_root().entry_prompt.present(widget.get_root())
             widget.get_root().entry_prompt.get_extra_child().set_text(action)
@@ -1379,14 +1403,14 @@ class Context(Gtk.PopoverMenu):
             action = action.split(" to", 1)[0]
             return Gtk.FileDialog(title=f"{action.rstrip('e')}ing {(str(len(infos)) + ' files') if len(infos) > 1 else infos[0].path}").select_folder(Window.current, None, Operation.do_dialog, (action, infos))
         if action in ("Copy", "Cut") and infos:
-            infos = [i for i in infos if i != view.info]
-            if action == "Cut" and view.info.is_archived:
+            infos = [i for i in infos if i != view.item]
+            if action == "Cut" and view.item.is_archived:
                 action = "Copy"
             Gdk.Display.get_default().get_clipboard().set(Gdk.FileList.new_from_list([Gio.File.new_for_path(display(i.path)) for i in infos]) if infos else "")
             for i in Info.files:
                 i.is_copy = i.is_cut = False
             for i in infos: setattr(i, f"is_{action.lower()}", True)
-        if action == "Paste" and view.info and not view.info.is_archived and view.info.exists:
+        if action == "Paste" and view.item and not view.item.is_archived and view.item.exists:
             f = Gio.File.new_for_path(view.path)
             for i in Info.files:
                 if not (i.is_archived or i.exists): continue
@@ -2098,7 +2122,7 @@ class FileDialog(Window):
         r = self.get_all_selected_items()
         if not r:
             if "folder" in self.operation:
-                r = [self.view.get_selected_page().get_child().get_child().info]
+                r = [self.view.get_selected_page().get_child().get_child().item]
             else: raise Exception
         if self.multiple:
             f = Gdk.FileList.new_from_list([Gio.File.new_for_path(display(i.path)) for i in r])
@@ -2241,8 +2265,28 @@ def activate(a):
     else: open_files(ARGS[1:])
 
 def sort_reload(*_):
+    s = App.default.lookup_action("sort").get_state().unpack()
+    while len(Info.sorter) > 1: Info.sorter.remove(1)
+    sor = Info.alphabetical_sort
+    if s == "Content Type":
+        sor = Info.content_type_sort
+    if s == "Modified":
+        sor = Info.modified_sort
+    if s == "Size":
+        sor = Info.size_sort
+    Info.sorter.append(sor)
+    Info.sorter_syncing = True
+    s = Info.sorter[-1]
     for i in View.get_all():
-        i.sorter = Info.get_sorter()
+        if i.selection.get_model().get_sorter() != Info.sorter: i.selection.get_model().set_sorter(Info.sorter)
+        if i.columnview:
+            i.columnview.sort_by_column(None, Gtk.SortType.ASCENDING)
+            for it in i.columnview.get_columns():
+                if it.get_sorter() == s: i.columnview.sort_by_column(it, Gtk.SortType.ASCENDING)
+    Info.sorter_syncing = False
+
+def view_mode_reload(*_):
+    for i in View.get_all(): i.sync_view()
 
 INFO = {
     "ID": "io.github.kirukomaru11.Files",
@@ -2293,6 +2337,7 @@ SHORTCUTS = {
 }
 
 APP_CSS = """
+.files-window view columnview { padding: 0px; }
 .files-window view columnview item-box { border-spacing: 6px; }
 
 .files-window view rubberband { border-radius: 10px; }
@@ -2322,8 +2367,8 @@ APP_CSS = """
 .files-window .operations scrolledwindow scrollbar range trough slider { min-height: 28px; }
 .files-window :drop(active) .highlight { border-color: var(--accent-bg-color); box-shadow: inset 0 0 0 1px var(--accent-bg-color); caret-color: var(--accent-bg-color); }
 
-.files-window icon-size { padding: 0px 14px; }
-.files-window icon-size > box { border-spacing: 6px; }
+.files-window view-mode,
+.files-window icon-size { margin: 2px 14px 2px 14px; }
 
 .files-window controls-box { border-spacing: 6px; margin: 6px; }
 
