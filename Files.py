@@ -62,7 +62,7 @@ class Window(Window):
         self.search = Search()
         self.wide, self.narrow = [Adw.ToolbarView(content=Adw.LayoutSlot.new("content")) for _ in range(2)]
         for i in self.wide:
-            if "bottom-bar" in i.get_css_classes(): i.set_visible(False)
+            if "bottom-bar" in i.get_css_classes(): self.wide.bind_property("reveal-bottom-bars", i, "visible", DEFAULT_BIND)
         self.next_button = Button(sensitive=False, icon_name="go-next", tooltip_text="Next", callback=Tab.nav_history)
         self.prev_button = Button(sensitive=False, icon_name="go-previous", tooltip_text="Back", callback=Tab.nav_history)
         default_popover = Gtk.PopoverMenu()
