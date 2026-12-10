@@ -44,6 +44,7 @@ class Window(Window):
                     App.default.lookup_action(name).connect("notify::state", sort_reload)
                     sort_reload()
                 if name == "view-mode": App.default.lookup_action(name).connect("notify::state", view_mode_reload)
+                if name == "show-names": App.default.lookup_action("view-mode").bind_property("state", App.default.lookup_action(name), "enabled", DEFAULT_BIND, show_names_bind)
         super().__init__(**kwargs)
         self.connect("close-request", self.__class__.handle_close)
         if not APP_CSS in App.default.css:
@@ -2288,6 +2289,8 @@ def sort_reload(*_):
 def view_mode_reload(*_):
     for i in View.get_all(): i.sync_view()
 
+def show_names_bind(b, v): return v.unpack() == "Grid"
+
 INFO = {
     "ID": "io.github.kirukomaru11.Files",
     "Developer": "きるこ丸11号",
@@ -2402,6 +2405,18 @@ class Settings(metaclass=DictSettingMeta):
 
 DATA_INIT = (Settings, Icon, Tab)
 
-def main(): App(data=DATA_INIT, file_open=file_open, activate=activate, info=INFO, shortcuts=SHORTCUTS).main(APP_CSS)
+def main():
+    p = []
+    if FLATPAK_ID:
+        HOST_ENV = {}
+        for i in Spawner("env").output.split("\n"):
+            i = i.split("=", 1)
+            if len(i) == 2:
+                HOST_ENV[i[0]] = i[1]
+        p.append(Path(ROOT, HOST_ENV.get("XDG_DATA_HOME", Path(Path(ROOT, HOST_ENV.get("HOME", Path("home", GLib.getenv("USER")))), ".local", "share"))))
+        p.extend([Path(ROOT, i) for i in HOST_ENV.get("XDG_DATA_DIRS", "/usr/local/share/:/usr/share/").split(":") if i])
+    elif GLib.getenv("XDG_DATA_DIRS"): p.extend(GLib.getenv("XDG_DATA_DIRS").split(":"))
+    for i in p: Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(Path(i, "icons"))
+    App(data=DATA_INIT, file_open=file_open, activate=activate, info=INFO, shortcuts=SHORTCUTS).main(APP_CSS)
 
 if __name__ == "__main__": main()
