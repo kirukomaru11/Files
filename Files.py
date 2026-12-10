@@ -1380,7 +1380,18 @@ class Context(Gtk.PopoverMenu):
             if "in New Tab" in action:
                 for i in infos: Tab(path=i.path)
             else:
-                for i in infos: launch(display(i.path))
+                from shutil import which
+                if which(INFO["ID"].replace("Files", "Shell")):
+                    command = [INFO["ID"].replace("Files", "Shell")]
+                elif which("shell"):
+                    command = ["shell"]
+                elif FLATPAK_ID:
+                    command = ["xdg-open"]
+                else:
+                    command = launch
+                for i in infos:
+                    if isinstance(command, list): Task(Spawner, command + [display(i.path)]).start()
+                    else: command(display(i.path))
             return
         if action.startswith("New "):
             widget.get_root().entry_prompt.infos = [view.item]
@@ -2415,6 +2426,11 @@ def main():
                 HOST_ENV[i[0]] = i[1]
         p.append(Path(ROOT, HOST_ENV.get("XDG_DATA_HOME", Path(Path(ROOT, HOST_ENV.get("HOME", Path("home", GLib.getenv("USER")))), ".local", "share"))))
         p.extend([Path(ROOT, i) for i in HOST_ENV.get("XDG_DATA_DIRS", "/usr/local/share/:/usr/share/").split(":") if i])
+        from os import environ
+        paths = set()
+        for i in HOST_ENV["PATH"].split(":"): paths.add(Path(ROOT, i))
+        for i in environ["PATH"].split(":"): paths.add(i)
+        environ["PATH"] = ":".join(paths)
     elif GLib.getenv("XDG_DATA_DIRS"): p.extend(GLib.getenv("XDG_DATA_DIRS").split(":"))
     for i in p: Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(Path(i, "icons"))
     App(data=DATA_INIT, file_open=file_open, activate=activate, info=INFO, shortcuts=SHORTCUTS).main(APP_CSS)
