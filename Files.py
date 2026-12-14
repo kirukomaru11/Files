@@ -231,10 +231,10 @@ class Window(Window):
 
     @staticmethod
     def handle_entry_prompt(d):
-        if not d.get_extra_child().get_text(): return
+        if not d.get_text(): return
         tab = d.w.view.get_selected_page().get_child()
         widget = d.infos[0]
-        f = Path(tab.path if d.get_heading().startswith("New ") else get_parent(widget.path), d.get_extra_child().get_text())
+        f = Path(tab.path if d.get_heading().startswith("New ") else get_parent(widget.path), d.get_text())
         if d.get_heading().startswith("Rename "): Operation.move(widget.path, f)
         if d.get_heading().startswith("New "): Operation.new_link(f) if d.get_heading().endswith("Link") else Operation.new_file(f) if d.get_heading().endswith("File") else Operation.new_folder(f)
 
@@ -1396,14 +1396,14 @@ class Context(Gtk.PopoverMenu):
         if action.startswith("New "):
             widget.get_root().entry_prompt.infos = [view.item]
             widget.get_root().entry_prompt.set_heading(action)
+            widget.get_root().entry_prompt.default_text = action
             widget.get_root().entry_prompt.present(widget.get_root())
-            widget.get_root().entry_prompt.get_extra_child().set_text(action)
-            return widget.get_root().entry_prompt.get_extra_child().set_position(-1)
+            return widget.get_root().entry_prompt.get_child().set_position(-1)
         if action == "Rename":
             widget.get_root().entry_prompt.set_heading(f"Rename {basename(infos[0].get_name()) if len(infos) == 1 else str(len(infos)) + ' files'}")
+            widget.get_root().entry_prompt.default_text = basename(infos[0].path)
             widget.get_root().entry_prompt.present(widget.get_root())
-            widget.get_root().entry_prompt.get_extra_child().set_text(basename(infos[0].path))
-            return widget.get_root().entry_prompt.get_extra_child().set_position(-1)
+            return widget.get_root().entry_prompt.get_child().set_position(-1)
         if action == "Delete":
             widget.get_root().prompt.set_heading(f"Delete {basename(infos[0].path) if len(infos) == 1 else str(len(infos)) + ' files'}")
             return widget.get_root().prompt.present(widget.get_root())
