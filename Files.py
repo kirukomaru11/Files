@@ -19,10 +19,10 @@ class Window(Window):
     operations = GObject.Property(type=Gtk.Widget)
     search = GObject.Property(type=Gtk.Widget)
     multi = GObject.Property(type=Adw.MultiLayoutView)
-    wide = GObject.Property(type=Adw.ToolbarView)
-    narrow = GObject.Property(type=Adw.ToolbarView)
-    wide_header = GObject.Property(type=Adw.HeaderBar)
-    narrow_header = GObject.Property(type=Adw.HeaderBar)
+    wide = GObject.Property(type=ToolbarView)
+    narrow = GObject.Property(type=ToolbarView)
+    wide_header = GObject.Property(type=Gtk.HeaderBar)
+    narrow_header = GObject.Property(type=Gtk.HeaderBar)
     context_tab = GObject.Property(type=Adw.TabPage)
     context = GObject.Property(type=Gtk.Widget)
     entry_prompt = GObject.Property(type=EntryPrompt)
@@ -61,7 +61,7 @@ class Window(Window):
         self.entry_prompt.w = self.prompt.w = self
         self.entry_prompt.set_default_response("confirm")
         self.search = Search()
-        self.wide, self.narrow = [Adw.ToolbarView(content=Adw.LayoutSlot.new("content")) for _ in range(2)]
+        self.wide, self.narrow = [ToolbarView(content=Adw.LayoutSlot.new("content")) for _ in range(2)]
         for i in self.wide:
             if "bottom-bar" in i.get_css_classes(): self.wide.bind_property("reveal-bottom-bars", i, "visible", DEFAULT_BIND)
         self.next_button = Button(sensitive=False, icon_name="go-next", tooltip_text="Next", callback=Tab.nav_history)
@@ -105,8 +105,8 @@ class Window(Window):
         search_button = Button(t=Gtk.ToggleButton, icon_name="edit-find", tooltip_text="Search")
         self.find.get_ancestor(Gtk.SearchBar).bind_property("search-mode-enabled", search_button, "active", SYNC_BIND)
         for i, w in (("search-button", search_button), ("content", overlay), ("operations", self.operations), ("search", self.search), ("prev", self.prev_button), ("next", self.next_button), ("menu", self.menu),): self.multi.set_child(i, w)
-        self.wide_header = Adw.HeaderBar(title_widget=Adw.LayoutSlot.new("search"), show_end_title_buttons=not self.standalone)
-        self.narrow_header = Adw.HeaderBar(show_title=False, show_end_title_buttons=False)
+        self.wide_header = Gtk.HeaderBar(title_widget=Adw.LayoutSlot.new("search"), show_title_buttons=not self.standalone)
+        self.narrow_header = Gtk.HeaderBar(title_widget=Bin(), show_title_buttons=False)
         self.wide.add_top_bar(self.wide_header)
         for i in (Adw.LayoutSlot.new("search"), self.narrow_header): self.narrow.add_bottom_bar(i)
         if not self.standalone:
@@ -525,7 +525,7 @@ class SearchAutocompleteItem(ListItem):
     @staticmethod
     def text_bind(b, v): return basename(v)
 
-class Search(Adw.Bin):
+class Search(Bin):
     text = GObject.Property(type=Gtk.Text)
     preview = GObject.Property(type=Gtk.ScrolledWindow)
     autocomplete = GObject.Property(type=Autocomplete)
@@ -1814,8 +1814,8 @@ class Properties(PopupDialog):
     cancellable = GObject.Property(type=Gio.Cancellable)
 
     def __init__(self, root, infos):
-        toolbar = Adw.ToolbarView()
-        header = Adw.HeaderBar()
+        toolbar = ToolbarView()
+        header = Gtk.HeaderBar()
         header.pack_end(PopupDialogButton())
         toolbar.add_top_bar(header)
         super().__init__(content=toolbar, dialog_kwargs={"content_width": 500, "content_height": 434}, window_kwargs={"default_width": 500, "default_height": 434})
@@ -2433,6 +2433,6 @@ def main():
         environ["PATH"] = ":".join(paths)
     elif GLib.getenv("XDG_DATA_DIRS"): p.extend(GLib.getenv("XDG_DATA_DIRS").split(":"))
     for i in p: Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(Path(i, "icons"))
-    App(data=DATA_INIT, file_open=file_open, activate=activate, info=INFO, shortcuts=SHORTCUTS).main(APP_CSS)
+    App(flags = Gio.ApplicationFlags.NON_UNIQUE if GLib.getenv("TEST") else None, data=DATA_INIT, file_open=file_open, activate=activate, info=INFO, shortcuts=SHORTCUTS).main(APP_CSS)
 
 if __name__ == "__main__": main()
