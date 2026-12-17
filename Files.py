@@ -993,14 +993,14 @@ class View(Gtk.Overlay):
 
     selection = GObject.Property(type=Gtk.SelectionModel)
 
-    extra_status = GObject.Property(type=Adw.StatusPage)
-    empty_status = GObject.Property(type=Adw.StatusPage)
-    no_results_status = GObject.Property(type=Adw.StatusPage)
+    extra_status = GObject.Property(type=StatusPage)
+    empty_status = GObject.Property(type=StatusPage)
+    no_results_status = GObject.Property(type=StatusPage)
 
     columnview = GObject.Property(type=Gtk.ColumnView)
     gridview = GObject.Property(type=Gtk.GridView)
 
-    spinner = GObject.Property(type=Adw.Spinner)
+    spinner = GObject.Property(type=Spinner)
     search = GObject.Property(type=str)
 
     changing = GObject.Property(type=bool, default=False)
@@ -1008,14 +1008,14 @@ class View(Gtk.Overlay):
 
     def __init__(self, multiple=True, path="", root=None, columnview=False):
         super().__init__(css_name="view")
-        self.spinner = Adw.Spinner(visible=False)
+        self.spinner = Spinner(visible=False)
         self.add_overlay(self.spinner)
         self.cancellable = Gio.Cancellable()
         self.connect("notify::path", self.__class__.path_changed)
         self.connect("notify::search", self.__class__.search_changed)
-        self.extra_status = Adw.StatusPage(visible=False)
-        self.no_results_status = Adw.StatusPage(visible=False, title="No Results", icon_name="edit-find-symbolic")
-        self.empty_status = Adw.StatusPage(visible=False)
+        self.extra_status = StatusPage(visible=False)
+        self.no_results_status = StatusPage(visible=False, title="No Results", icon_name="edit-find-symbolic")
+        self.empty_status = StatusPage(visible=False)
         self.add_overlay(self.no_results_status)
         self.add_overlay(self.empty_status)
         self.add_overlay(self.extra_status)
@@ -1845,7 +1845,7 @@ class Properties(PopupDialog):
                 content_type = Gio.content_type_from_mime_type(infos[0].content_type)
                 content_type = Gio.content_type_get_description(content_type)
                 if content_type: self.group.add(LabelRow(title="Content Type", label=content_type))
-        if self.path and not infos[0].is_archived and not exists(self.path): toolbar.set_content(Adw.StatusPage(title=f"{self.path} doesn't exist", icon_name="dialog-error-symbolic"))
+        if self.path and not infos[0].is_archived and not exists(self.path): toolbar.set_content(StatusPage(title=f"{self.path} doesn't exist", icon_name="dialog-error-symbolic"))
         else:
             toolbar.set_content(page)
             size_row = True
@@ -1878,7 +1878,7 @@ class Properties(PopupDialog):
                 Task.invoke(self.group.add, LabelRow(title="Total", label=GLib.format_size(size.total)))
             elif infos[0].is_dir:
                 row = Adw.ActionRow(title="Size")
-                spinner = Adw.Spinner()
+                spinner = Spinner()
                 row.add_suffix(spinner)
                 Task.invoke(self.group.add, row)
                 if infos[0].is_archived:
@@ -1894,7 +1894,7 @@ class Properties(PopupDialog):
         else:
             if any(not i.is_archived and i.is_dir for i in infos):
                 row = Adw.ActionRow(title="Size")
-                spinner = Adw.Spinner()
+                spinner = Spinner()
                 row.add_suffix(spinner)
                 Task.invoke(self.group.add, row)
                 size = 0
