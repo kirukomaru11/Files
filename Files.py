@@ -55,9 +55,9 @@ class Window(Window):
         self.multiple = multiple
         if self.standalone: self.add_css_class("standalone")
         self.operations = Operations()
-        self.prompt = Prompt(callback=self.__class__.handle_prompt, appearance=Adw.ResponseAppearance.DESTRUCTIVE)
+        self.prompt = Prompt(callback=self.__class__.handle_prompt, appearance=Prompt.DESTRUCTIVE)
         self.prompt.set_default_response("confirm")
-        self.entry_prompt = EntryPrompt(callback=self.__class__.handle_entry_prompt, appearance=Adw.ResponseAppearance.DESTRUCTIVE)
+        self.entry_prompt = EntryPrompt(callback=self.__class__.handle_entry_prompt, appearance=Prompt.DESTRUCTIVE)
         self.entry_prompt.w = self.prompt.w = self
         self.entry_prompt.set_default_response("confirm")
         self.search = Search()
