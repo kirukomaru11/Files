@@ -18,12 +18,12 @@ class Window(Window):
     next_button = GObject.Property(type=Gtk.Button)
     operations = GObject.Property(type=Gtk.Widget)
     search = GObject.Property(type=Gtk.Widget)
-    multi = GObject.Property(type=Adw.MultiLayoutView)
+    multi = GObject.Property(type=MultiLayoutView)
     wide = GObject.Property(type=ToolbarView)
     narrow = GObject.Property(type=ToolbarView)
     wide_header = GObject.Property(type=HeaderBar)
     narrow_header = GObject.Property(type=HeaderBar)
-    context_tab = GObject.Property(type=Adw.TabPage)
+    context_tab = GObject.Property(type=TabPage)
     context = GObject.Property(type=Gtk.Widget)
     entry_prompt = GObject.Property(type=EntryPrompt)
     prompt = GObject.Property(type=Prompt)
@@ -61,7 +61,7 @@ class Window(Window):
         self.entry_prompt.w = self.prompt.w = self
         self.entry_prompt.set_default_response("confirm")
         self.search = Search()
-        self.wide, self.narrow = [ToolbarView(content=Adw.LayoutSlot.new("content")) for _ in range(2)]
+        self.wide, self.narrow = [ToolbarView(content=LayoutSlot.new("content")) for _ in range(2)]
         for i in self.wide:
             if "bottom-bar" in i.get_css_classes(): self.wide.bind_property("reveal-bottom-bars", i, "visible", DEFAULT_BIND)
         self.next_button = Button(sensitive=False, icon_name="go-next", tooltip_text="Next", callback=Tab.nav_history)
@@ -94,7 +94,7 @@ class Window(Window):
         default_popover.add_child(view_mode, "view-mode")
         default_popover.add_child(icon_size, "size")
         self.menu = Button(t=Gtk.MenuButton, popover=default_popover, tooltip_text="Menu", icon_name="open-menu")
-        self.multi = Adw.MultiLayoutView()
+        self.multi = MultiLayoutView()
         self.view = TabView()
         overlay = Gtk.Overlay(child=self.view)
         self.find = Gtk.SearchEntry(css_classes=["dark-blur-background"], placeholder_text="Find")
@@ -105,35 +105,35 @@ class Window(Window):
         search_button = Button(t=Gtk.ToggleButton, icon_name="edit-find", tooltip_text="Search")
         self.find.get_ancestor(Gtk.SearchBar).bind_property("search-mode-enabled", search_button, "active", SYNC_BIND)
         for i, w in (("search-button", search_button), ("content", overlay), ("operations", self.operations), ("search", self.search), ("prev", self.prev_button), ("next", self.next_button), ("menu", self.menu),): self.multi.set_child(i, w)
-        self.wide_header = HeaderBar(title_widget=Adw.LayoutSlot.new("search"), show_title_buttons=not self.standalone)
+        self.wide_header = HeaderBar(title_widget=LayoutSlot.new("search"), show_title_buttons=not self.standalone)
         self.narrow_header = HeaderBar(title_widget=Bin(), show_title_buttons=False)
         self.wide.add_top_bar(self.wide_header)
-        for i in (Adw.LayoutSlot.new("search"), self.narrow_header): self.narrow.add_bottom_bar(i)
+        for i in (LayoutSlot.new("search"), self.narrow_header): self.narrow.add_bottom_bar(i)
         if not self.standalone:
             for i in ("Default Width", "Default Height", "Maximized"): Gio.Application.get_default().lookup_action(i.lower().replace(" ", "-")).bind_property("state", self, i.lower().replace(" ", "-"), SYNC_BIND, unpack_bind, variant_bind)
         for i, n in ((self.wide, "wide"), (self.narrow, "narrow")):
             if not self.standalone: ToolbarFullscreen(i)
-            self.multi.add_layout(Adw.Layout(content=i, name=n))
+            self.multi.add_layout(Layout(content=i, name=n))
         if not self.standalone: Gio.Application.get_default().lookup_action("fullscreen").connect("notify::state", self.change_fullscreen)
         for i in (self.wide_header, self.narrow_header):
-            i.pack_start(Adw.LayoutSlot.new("prev"))
-            i.pack_start(Adw.LayoutSlot.new("next"))
-            i.pack_end(Adw.LayoutSlot.new("menu"))
-            i.pack_end(Adw.LayoutSlot.new("search-button"))
-            i.pack_end(Adw.LayoutSlot.new("operations"))
+            i.pack_start(LayoutSlot.new("prev"))
+            i.pack_start(LayoutSlot.new("next"))
+            i.pack_end(LayoutSlot.new("menu"))
+            i.pack_end(LayoutSlot.new("search-button"))
+            i.pack_end(LayoutSlot.new("operations"))
         self.wide_header.pack_start(Button(icon_name="tab-new", tooltip_text="New Tab", callback=Tab.create))
         for i in self.__class__.data.read(table="Tabs", return_dict=True, force_tuple=True): Tab.create(path=i["Path"])
         for i in tabs: Tab.create(path=i)
         if not self.view.get_selected_page(): Tab.create(view=self.view.get_child())
-        self.wide.add_top_bar(Adw.TabBar(view=self.view.get_child()))
-        overview = Adw.TabOverview(child=self.multi, enable_new_tab=True, view=self.view.get_child(), secondary_menu=default_popover.get_menu_model())
+        self.wide.add_top_bar(TabBar(view=self.view.get_child()))
+        overview = TabOverview(child=self.multi, enable_new_tab=True, view=self.view.get_child(), secondary_menu=default_popover.get_menu_model())
         overview.connect("create-tab", Tab.overview_create)
-        tb = Adw.TabButton(view=self.view.get_child())
+        tb = TabButton(view=self.view.get_child())
         tb.connect("clicked", self.__class__.tab_button_clicked)
         self.narrow_header.pack_start(tb)
         self.view.connect("create-window", self.__class__.create)
         self.view.connect("close-page", Tab.operation)
-        b = Adw.Breakpoint.new(Adw.BreakpointCondition.new_length(Adw.BreakpointConditionLengthType.MAX_WIDTH, 700, Adw.LengthUnit.PX))
+        b = Breakpoint.new(BreakpointCondition.new_length(BreakpointConditionLengthType.MAX_WIDTH, 700, LengthUnit.PX))
         for i in ("apply", "unapply"): b.connect(i, self.update_css_size)
         b.add_setter(self.multi, "layout-name", "narrow")
         self.add_breakpoint(b)
@@ -323,7 +323,7 @@ class Window(Window):
     @staticmethod
     def tab_button_clicked(b):
         if not b.get_view().get_n_pages(): Tab.create(view=b.get_view())
-        b.get_view().get_ancestor(Adw.TabOverview).set_open(not b.get_view().get_ancestor(Adw.TabOverview).get_open())
+        b.get_view().get_ancestor(TabOverview).set_open(not b.get_view().get_ancestor(TabOverview).get_open())
 
     @staticmethod
     def create(*_): return Window().view
@@ -345,7 +345,7 @@ class Window(Window):
         search = w.get_ancestor(Search)
         if search:
             if b == 1:
-                if any(isinstance(w, i) for i in (Gtk.Box, Adw.ViewStack, Gtk.Viewport, Clamp)):
+                if any(isinstance(w, i) for i in (Gtk.Box, ViewStack, Gtk.Viewport, Clamp)):
                     w.get_ancestor(Search).toggle()
                     return
             button = w if isinstance(w, Gtk.Button) else w.get_ancestor(Gtk.Button)
@@ -533,7 +533,7 @@ class Search(Bin):
     completer.set_dirs_only(True)
 
     def __init__(self):
-        super().__init__(child=Adw.ViewStack(vhomogeneous=False, hhomogeneous=False, enable_transitions=True), css_name="search")
+        super().__init__(child=ViewStack(vhomogeneous=False, hhomogeneous=False, enable_transitions=True), css_name="search")
         self.text = Gtk.Text(placeholder_text="Search", xalign=0.50, hexpand=True)
         self.preview = Gtk.ScrolledWindow(child=Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, hexpand=True), propagate_natural_width=True, vscrollbar_policy=Gtk.PolicyType.NEVER)
         self.get_child().connect("notify::visible-child-name", self.__class__.apply_class)
@@ -715,7 +715,7 @@ class Tab(DataTab):
 
     @staticmethod
     def operation(v=None, t=None):
-        if isinstance(t, Adw.TabPage):
+        if isinstance(t, TabPage):
             t = t.get_child()
         view = t.get_ancestor(TabView)
         if not v:
@@ -1434,7 +1434,7 @@ class Context(Gtk.PopoverMenu):
 class Compress(Prompt):
     path = GObject.Property(type=str)
     archive_name = GObject.Property(type=EntryRow)
-    archive_type = GObject.Property(type=Adw.ComboRow)
+    archive_type = GObject.Property(type=ComboRow)
     password = GObject.Property(type=Gtk.PasswordEntry)
 
     def __init__(self, path, infos):
@@ -1444,7 +1444,7 @@ class Compress(Prompt):
         self.path = path
         self.add_css_class("compress")
         self.archive_name = EntryRow(title="Name", text=basename(infos[0].path) if len(infos) == 1 else "archive")
-        self.archive_type = Adw.ComboRow(title="Type", model=Gtk.StringList.new(["TAR", "ZIP"]))
+        self.archive_type = ComboRow(title="Type", model=Gtk.StringList.new(["TAR", "ZIP"]))
         self.password = Gtk.PasswordEntry(placeholder_text="Password", show_peek_icon=True)
         for i in [self.archive_name, self.archive_type, self.password]: group.append(i)
         self.archive_type.bind_property("selected-item", self.password.get_parent(), "visible", DEFAULT_BIND, self.__class__.password_bind)
@@ -2053,8 +2053,8 @@ class FileDialog(Window):
         box.append(Button(can_shrink=True, t=Gtk.MenuButton, icon_name="view-more", bindings=[(None, "menu-model", None, "visible", DEFAULT_BIND, bool_bind), (self, "options", None, "menu-model")]))
         box.append(b)
         self.controls.get_child().append(box)
-        self.wide.add_bottom_bar(Adw.LayoutSlot.new("controls"))
-        self.narrow.add_top_bar(Adw.LayoutSlot.new("controls"))
+        self.wide.add_bottom_bar(LayoutSlot.new("controls"))
+        self.narrow.add_top_bar(LayoutSlot.new("controls"))
         self.multi.set_layout_name("narrow")
         self.multi.set_layout_name("wide")
         self.connect("notify::default-filter", self.__class__.default_filter_changed)
@@ -2333,7 +2333,7 @@ SHORTCUTS = {
         "Reopen Closed": "<primary><shift>t",
         "Overview": "<primary>o",
         "Reload": "<primary>r F5",
-        **Adw.TabView.shortcuts
+        **TabView.default_shortcuts
     },
     "Window": {
         "New": "<primary>n",
