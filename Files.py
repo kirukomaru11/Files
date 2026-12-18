@@ -345,7 +345,7 @@ class Window(Window):
         search = w.get_ancestor(Search)
         if search:
             if b == 1:
-                if any(isinstance(w, i) for i in (Gtk.Box, Adw.ViewStack, Gtk.Viewport, Adw.Clamp)):
+                if any(isinstance(w, i) for i in (Gtk.Box, Adw.ViewStack, Gtk.Viewport, Clamp)):
                     w.get_ancestor(Search).toggle()
                     return
             button = w if isinstance(w, Gtk.Button) else w.get_ancestor(Gtk.Button)
@@ -463,7 +463,7 @@ class Window(Window):
                 im = Gtk.Image(pixel_size=92)
                 i.set_image_icon(im)
                 box.append(im)
-            Gtk.DragIcon.get_for_drag(d).set_child(Adw.Clamp(maximum_size=300, child=box))
+            Gtk.DragIcon.get_for_drag(d).set_child(Clamp(maximum_size=300, child=box))
 
     @staticmethod
     def on_drag_source_drag_end(e, d, de):
@@ -538,7 +538,7 @@ class Search(Bin):
         self.preview = Gtk.ScrolledWindow(child=Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, hexpand=True), propagate_natural_width=True, vscrollbar_policy=Gtk.PolicyType.NEVER)
         self.get_child().connect("notify::visible-child-name", self.__class__.apply_class)
         self.get_child().add_named(self.preview, "Preview")
-        self.get_child().add_named(Adw.Clamp(orientation=Gtk.Orientation.HORIZONTAL, child=self.text, maximum_size=650, tightening_threshold=650, hexpand=True), "Editing")
+        self.get_child().add_named(Clamp(orientation=Gtk.Orientation.HORIZONTAL, child=self.text, maximum_size=650, hexpand=True), "Editing")
         self.autocomplete = Autocomplete(self.text, select=True, factory=SearchAutocompleteItem.factory, text_activate=self.__class__.text_activate, complete=self.__class__.complete)
 
     @staticmethod
@@ -1809,7 +1809,7 @@ class Operations(Gtk.Revealer):
         self.bind_property("reveal-child", self, "visible", DEFAULT_BIND)
 
 class Properties(PopupDialog):
-    group = GObject.Property(type=Adw.PreferencesGroup)
+    group = GObject.Property(type=RowsGroup)
     path = GObject.Property(type=str)
     cancellable = GObject.Property(type=Gio.Cancellable)
 
@@ -1822,7 +1822,7 @@ class Properties(PopupDialog):
         self.cancellable = Gio.Cancellable.new()
         page = GroupsPage()
         self.add_css_class("properties")
-        self.group = Adw.PreferencesGroup()
+        self.group = RowsGroup()
         page.add(self.group)
         size_row = False
         content_type = ""
