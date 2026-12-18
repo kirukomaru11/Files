@@ -21,8 +21,8 @@ class Window(Window):
     multi = GObject.Property(type=Adw.MultiLayoutView)
     wide = GObject.Property(type=ToolbarView)
     narrow = GObject.Property(type=ToolbarView)
-    wide_header = GObject.Property(type=Gtk.HeaderBar)
-    narrow_header = GObject.Property(type=Gtk.HeaderBar)
+    wide_header = GObject.Property(type=HeaderBar)
+    narrow_header = GObject.Property(type=HeaderBar)
     context_tab = GObject.Property(type=Adw.TabPage)
     context = GObject.Property(type=Gtk.Widget)
     entry_prompt = GObject.Property(type=EntryPrompt)
@@ -105,8 +105,8 @@ class Window(Window):
         search_button = Button(t=Gtk.ToggleButton, icon_name="edit-find", tooltip_text="Search")
         self.find.get_ancestor(Gtk.SearchBar).bind_property("search-mode-enabled", search_button, "active", SYNC_BIND)
         for i, w in (("search-button", search_button), ("content", overlay), ("operations", self.operations), ("search", self.search), ("prev", self.prev_button), ("next", self.next_button), ("menu", self.menu),): self.multi.set_child(i, w)
-        self.wide_header = Gtk.HeaderBar(title_widget=Adw.LayoutSlot.new("search"), show_title_buttons=not self.standalone)
-        self.narrow_header = Gtk.HeaderBar(title_widget=Bin(), show_title_buttons=False)
+        self.wide_header = HeaderBar(title_widget=Adw.LayoutSlot.new("search"), show_title_buttons=not self.standalone)
+        self.narrow_header = HeaderBar(title_widget=Bin(), show_title_buttons=False)
         self.wide.add_top_bar(self.wide_header)
         for i in (Adw.LayoutSlot.new("search"), self.narrow_header): self.narrow.add_bottom_bar(i)
         if not self.standalone:
@@ -1433,7 +1433,7 @@ class Context(Gtk.PopoverMenu):
 
 class Compress(Prompt):
     path = GObject.Property(type=str)
-    archive_name = GObject.Property(type=Adw.EntryRow)
+    archive_name = GObject.Property(type=EntryRow)
     archive_type = GObject.Property(type=Adw.ComboRow)
     password = GObject.Property(type=Gtk.PasswordEntry)
 
@@ -1443,7 +1443,7 @@ class Compress(Prompt):
         super().__init__(heading=f"Compress {len(infos)} file{'s' if len(infos) > 1 else ''}", extra_child=group, callback=self.__class__.do)
         self.path = path
         self.add_css_class("compress")
-        self.archive_name = Adw.EntryRow(title="Name", text=basename(infos[0].path) if len(infos) == 1 else "archive")
+        self.archive_name = EntryRow(title="Name", text=basename(infos[0].path) if len(infos) == 1 else "archive")
         self.archive_type = Adw.ComboRow(title="Type", model=Gtk.StringList.new(["TAR", "ZIP"]))
         self.password = Gtk.PasswordEntry(placeholder_text="Password", show_peek_icon=True)
         for i in [self.archive_name, self.archive_type, self.password]: group.append(i)
@@ -1815,7 +1815,7 @@ class Properties(PopupDialog):
 
     def __init__(self, root, infos):
         toolbar = ToolbarView()
-        header = Gtk.HeaderBar()
+        header = HeaderBar()
         header.pack_end(PopupDialogButton())
         toolbar.add_top_bar(header)
         super().__init__(content=toolbar, dialog_kwargs={"content_width": 500, "content_height": 434}, window_kwargs={"default_width": 500, "default_height": 434})
@@ -1877,7 +1877,7 @@ class Properties(PopupDialog):
                 Task.invoke(self.group.add, LabelRow(title="Free", label=GLib.format_size(size.free)))
                 Task.invoke(self.group.add, LabelRow(title="Total", label=GLib.format_size(size.total)))
             elif infos[0].is_dir:
-                row = Adw.ActionRow(title="Size")
+                row = ActionRow(title="Size")
                 spinner = Spinner()
                 row.add_suffix(spinner)
                 Task.invoke(self.group.add, row)
@@ -1893,7 +1893,7 @@ class Properties(PopupDialog):
             else: Task.invoke(self.group.add, LabelRow(title="Size", label=GLib.format_size(infos[0].size)))
         else:
             if any(not i.is_archived and i.is_dir for i in infos):
-                row = Adw.ActionRow(title="Size")
+                row = ActionRow(title="Size")
                 spinner = Spinner()
                 row.add_suffix(spinner)
                 Task.invoke(self.group.add, row)
@@ -1912,7 +1912,7 @@ class Properties(PopupDialog):
 
     @staticmethod
     def do_edit(row, p=None):
-        v = row.get_text() if isinstance(row, Adw.EntryRow) else row.date
+        v = row.get_text() if isinstance(row, EntryRow) else row.date
         prop = row.get_title()
         self = PopupDialog.get_self(row)
         if not self or not self.path: return
@@ -1929,7 +1929,7 @@ class Properties(PopupDialog):
 
     @staticmethod
     def editable_row(title="", text=""):
-        e = Adw.EntryRow(title=title, text=text or "", show_apply_button=True)
+        e = EntryRow(title=title, text=text or "", show_apply_button=True)
         e.connect("apply", Properties.do_edit)
         return e
 
