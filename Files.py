@@ -2027,7 +2027,7 @@ class FileDialog(Window):
     operation = GObject.Property(type=str)
     options = GObject.Property(type=Gio.MenuModel)
     controls = GObject.Property(type=Gtk.WindowHandle)
-    title_widget = GObject.Property(type=Adw.WindowTitle)
+    title_widget = GObject.Property(type=Gtk.Label)
     entry = GObject.Property(type=Gtk.Entry)
 
     def __init__(self, title="", **kwargs):
@@ -2039,9 +2039,9 @@ class FileDialog(Window):
         self.controls = Gtk.WindowHandle(child=Gtk.Box(css_name="controls-box"))
         self.multi.set_child("controls", self.controls)
         self.controls.get_child().append(Button(can_shrink=True, callback=self.__class__.button_close, label="Close"))
-        self.title_widget = Adw.WindowTitle(halign=Gtk.Align.CENTER, hexpand=True)
+        self.title_widget = Title()
         self.controls.get_child().append(self.title_widget)
-        self.bind_property("title", self.title_widget, "title", DEFAULT_BIND)
+        self.bind_property("title", self.title_widget, "label", DEFAULT_BIND)
         self.entry = Gtk.Entry(xalign=0.50, hexpand=True)
         self.controls.get_child().append(self.entry)
         self.bind_property("initial-name", self.entry, "text", DEFAULT_BIND)
