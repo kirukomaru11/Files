@@ -2155,8 +2155,9 @@ class FileDialog(Window):
         if self.initial_folder:
             t = None
             for i in self.view:
-                if display(i.path) == self.initial_folder.get_path():
+                if display(i.path) == display(self.initial_folder.get_path()):
                     t = i
+                    break
             if not t:
                 t = Tab.create(view=self.view, path=self.initial_folder.get_path())
             self.view.set_selected_page(t.tab)
@@ -2263,18 +2264,46 @@ def display(p):
     return p.split(ROOT, 1)[-1] if FLATPAK_ID else p
 
 def open_files(files):
-    if not Window.current: Window()
+    if not Window.current:
+        Window()
+        FileDialog.FileManager()
     t = None
     for i in files:
-        t = Tab.create(path=i if isinstance(i, str) else i.peek_path())
-    if t: t.get_root().view.set_selected_page(t.tab)
-    return Window.current.present()
+        path = i if isinstance(i, str) else i.peek_path()
+        tt = None
+        for i in Window.current.view:
+            if display(i.path) == display(path):
+                tt = i
+                break
+        if tt:
+            t = tt
+        else:
+            t = Tab.create(path=path)
+    Task.invoke(Window.current.present)
+    if t: Task.invoke(Window.current.view.set_selected_page, t.tab)
 
-def file_open(a, files, *_): open_files(files)
+class App(App):
+    @staticmethod
+    def activate(self):
+        if self.get_active_window(): return self.get_active_window().present()
+        else: open_files(ARGS[1:])
 
-def activate(a):
-    if a.get_active_window(): return a.get_active_window().present()
-    else: open_files(ARGS[1:])
+    @staticmethod
+    def command_line(self, cmd):
+        options = cmd.get_options_dict().end().unpack()
+        args = cmd.get_arguments()
+        paths = set()
+        for i in args[1:]:
+            if i.startswith("file://"): paths.add(uri_decode(i))
+            elif "://" in i: continue
+            elif i.startswith("/"): paths.add(i)
+            else: paths.add(GLib.canonicalize_filename(i, CWD))
+        paths = [Path(ROOT, i) for i in paths]
+        if "show-folders" in options: FileManager.show_folders(paths)
+        elif "show-items" in options: FileManager.show_items(paths)
+        elif "show-item-properties" in options: FileManager.show_properties(paths)
+        else: open_files(paths)
+        return 0
 
 def sort_reload(*_):
     s = App.default.lookup_action("sort").get_state().unpack()
@@ -2416,6 +2445,65 @@ class Settings(metaclass=DictSettingMeta):
 
 DATA_INIT = (Settings, Icon, Tab)
 
+class FileManager(DBUS):
+    interface = "org.freedesktop.FileManager1"
+    spec = {
+        interface: {
+            "methods": {
+                "ShowFolders": { "URIs": {"type": "as", "direction": "in"},  "StartupId": {"type": "s", "direction": "in"} },
+                "ShowItems": { "URIs": {"type": "as", "direction": "in"}, "StartupId": {"type": "s", "direction": "in"} },
+                "ShowItemProperties": { "URIs": {"type": "as", "direction": "in"}, "StartupId": {"type": "s", "direction": "in"} }
+                }
+        }
+    }
+
+    def __init__(self, owner_flag=Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT): super().__init__(interfaces=self.__class__.spec, name=self.__class__.interface, path=DBUS.path(self.__class__.interface), callback=self.method_call, owner_flag=owner_flag)
+
+    def method_call(self, dbus, connection, sender, object_path, interface_name, method_name, parameters, invocation):
+        uris, startup_id = parameters.unpack()
+        files = [Gio.File.new_for_uri(i) for i in uris]
+        paths = [i.get_path() for i in files]
+        if any(i == None for i in paths):
+            invocation.return_dbus_error("org.freedesktop.FileManager1.Error.NotSupported", "Only local files are supported")
+            return
+        if method_name == "ShowFolders": self.show_folders(paths)
+        elif method_name == "ShowItems": self.show_items(paths)
+        elif method_name == "ShowItemProperties": self.show_properties(paths)
+        invocation.return_value(GLib.Variant("()", ()))
+
+    @staticmethod
+    def show_folders(paths): open_files(paths)
+
+    @classmethod
+    def show_items(cls, paths):
+        folders = list(dict.fromkeys(get_parent(i) for i in paths))
+        open_files(folders)
+        for path in paths: cls.select_item(path)
+
+    @staticmethod
+    def select_item(path):
+        tab = Tab.current
+        if not tab or tab.path != get_parent(path): return
+        view = tab.get_child()
+        if not isinstance(view, View): return
+        def select(view, *_):
+            if view.changing: return
+            view.disconnect(handler)
+            info = next((i for i in Info.files if i.path == path), None)
+            if info:
+                view.select(info)
+        if view.changing:
+            handler = view.connect("notify::changing", select)
+        else: select(view)
+
+    @staticmethod
+    def show_properties(paths):
+        if not Window.current: open_files([get_parent(paths[0])])
+        infos = [Info(path=i) for i in paths]
+        Properties(Window.current, infos)
+
+FileDialog.FileManager = FileManager
+
 def main():
     p = []
     if FLATPAK_ID:
@@ -2433,6 +2521,10 @@ def main():
         environ["PATH"] = ":".join(paths)
     elif GLib.getenv("XDG_DATA_DIRS"): p.extend(GLib.getenv("XDG_DATA_DIRS").split(":"))
     for i in p: Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(Path(i, "icons"))
-    App(flags = Gio.ApplicationFlags.NON_UNIQUE if GLib.getenv("TEST") else None, data=DATA_INIT, file_open=file_open, activate=activate, info=INFO, shortcuts=SHORTCUTS).main(APP_CSS)
+    App(flags = Gio.ApplicationFlags.NON_UNIQUE if GLib.getenv("TEST") else None, data=DATA_INIT, activate=App.activate, command_line=App.command_line, info=INFO, shortcuts=SHORTCUTS)
+    App.default.add_main_option("show-folders", "f", GLib.OptionFlags.NONE, GLib.OptionArg.NONE, "Show Folder URIs", None)
+    App.default.add_main_option("show-items", "i", GLib.OptionFlags.NONE, GLib.OptionArg.NONE, "Show Items URIs", None)
+    App.default.add_main_option("show-item-properties", "p", GLib.OptionFlags.NONE, GLib.OptionArg.NONE, "Show Item Properties URIs", None)
+    App.default.main(APP_CSS)
 
 if __name__ == "__main__": main()
