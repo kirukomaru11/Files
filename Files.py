@@ -1818,7 +1818,7 @@ class Properties(PopupDialog):
         header = HeaderBar()
         header.pack_end(PopupDialogButton())
         toolbar.add_top_bar(header)
-        super().__init__(content=toolbar, dialog_kwargs={"content_width": 500, "content_height": 434}, window_kwargs={"default_width": 500, "default_height": 434})
+        super().__init__(content=toolbar, default_width=500, default_height=434)
         self.cancellable = Gio.Cancellable.new()
         page = GroupsPage()
         self.add_css_class("properties")
