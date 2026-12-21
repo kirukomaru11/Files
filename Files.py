@@ -1008,7 +1008,9 @@ class View(Gtk.Overlay):
 
     def __init__(self, multiple=True, path="", root=None, columnview=False):
         super().__init__(css_name="view")
+        self.tasks = []
         self.spinner = Spinner(visible=False)
+        self.spinner.connect("notify::visible", self.__class__.loading_changed, self)
         self.add_overlay(self.spinner)
         self.cancellable = Gio.Cancellable()
         self.connect("notify::path", self.__class__.path_changed)
@@ -1084,8 +1086,17 @@ class View(Gtk.Overlay):
         s = self.find(item.path)
         return self.selection.is_selected(s) if s != None else False
 
+    @staticmethod
+    def loading_changed(spinner, param, self):
+        if spinner.get_visible(): return
+        else:
+            for i in [i for i in self.tasks]:
+                self.tasks.remove(i)
+                i[0](*i[1:])
+
     def select(self, item, unselect=False):
-        n = self.find(item.path)
+        if self.spinner.get_visible(): return self.tasks.append([self.select, item, unselect])
+        n = self.find(item if isinstance(item, str) else item.path)
         if n != None: self.selection.select_item(n, unselect)
 
     def find(self, path):
@@ -2263,7 +2274,7 @@ def display(p):
         p = p.peek_path()
     return p.split(ROOT, 1)[-1] if FLATPAK_ID else p
 
-def open_files(files):
+def open_files(files=[]):
     if not Window.current:
         Window()
         FileDialog.FileManager()
@@ -2294,6 +2305,8 @@ class App(App):
         args = cmd.get_arguments()
         paths = set()
         for i in args[1:]:
+            if i in ("--show-folders", "--show-items", "--show-item-properties"):
+                options = {i.strip("--"): ""}
             if i.startswith("file://"): paths.add(uri_decode(i))
             elif "://" in i: continue
             elif i.startswith("/"): paths.add(i)
@@ -2302,7 +2315,7 @@ class App(App):
         if "show-folders" in options: FileManager.show_folders(paths)
         elif "show-items" in options: FileManager.show_items(paths)
         elif "show-item-properties" in options: FileManager.show_properties(paths)
-        else: open_files(paths)
+        elif not options: open_files(paths)
         return 0
 
 def sort_reload(*_):
@@ -2457,7 +2470,7 @@ class FileManager(DBUS):
         }
     }
 
-    def __init__(self, owner_flag=Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT): super().__init__(interfaces=self.__class__.spec, name=self.__class__.interface, path=DBUS.path(self.__class__.interface), callback=self.method_call, owner_flag=owner_flag)
+    def __init__(self, owner_flag=Gio.BusNameOwnerFlags.NONE): super().__init__(interfaces=self.__class__.spec, name=self.__class__.interface, path=DBUS.path(self.__class__.interface), callback=self.method_call, owner_flag=owner_flag)
 
     def method_call(self, dbus, connection, sender, object_path, interface_name, method_name, parameters, invocation):
         uris, startup_id = parameters.unpack()
@@ -2466,9 +2479,9 @@ class FileManager(DBUS):
         if any(i == None for i in paths):
             invocation.return_dbus_error("org.freedesktop.FileManager1.Error.NotSupported", "Only local files are supported")
             return
-        if method_name == "ShowFolders": self.show_folders(paths)
-        elif method_name == "ShowItems": self.show_items(paths)
-        elif method_name == "ShowItemProperties": self.show_properties(paths)
+        if method_name == "ShowFolders": Task(self.show_folders, paths).start()
+        elif method_name == "ShowItems": Task(self.show_items, paths).start()
+        elif method_name == "ShowItemProperties": Task(self.show_properties, paths).start()
         invocation.return_value(GLib.Variant("()", ()))
 
     @staticmethod
@@ -2476,29 +2489,24 @@ class FileManager(DBUS):
 
     @classmethod
     def show_items(cls, paths):
-        folders = list(dict.fromkeys(get_parent(i) for i in paths))
+        folders = set()
+        for i in paths: folders.add(get_parent(i))
         open_files(folders)
-        for path in paths: cls.select_item(path)
+        for i in Tab.get_all():
+            if i.get_mapped(): continue
+            if not isinstance(i.get_child(), View): i.load()
+        for i in paths: Task.invoke(cls.select_item, i)
 
     @staticmethod
     def select_item(path):
-        tab = Tab.current
-        if not tab or tab.path != get_parent(path): return
-        view = tab.get_child()
-        if not isinstance(view, View): return
-        def select(view, *_):
-            if view.changing: return
-            view.disconnect(handler)
-            info = next((i for i in Info.files if i.path == path), None)
-            if info:
-                view.select(info)
-        if view.changing:
-            handler = view.connect("notify::changing", select)
-        else: select(view)
+        for i in Tab.get_all():
+            view = i.get_child()
+            if not isinstance(view, View): continue
+            view.select(path)
 
     @staticmethod
     def show_properties(paths):
-        if not Window.current: open_files([get_parent(paths[0])])
+        if not Window.current: open_files()
         infos = [Info(path=i) for i in paths]
         Properties(Window.current, infos)
 
