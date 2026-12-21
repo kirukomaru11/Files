@@ -105,10 +105,10 @@ class Window(Window):
         search_button = Button(t=Gtk.ToggleButton, icon_name="edit-find", tooltip_text="Search")
         self.find.get_ancestor(Gtk.SearchBar).bind_property("search-mode-enabled", search_button, "active", SYNC_BIND)
         for i, w in (("search-button", search_button), ("content", overlay), ("operations", self.operations), ("search", self.search), ("prev", self.prev_button), ("next", self.next_button), ("menu", self.menu),): self.multi.set_child(i, w)
-        self.wide_header = HeaderBar(title_widget=LayoutSlot.new("search"), show_title_buttons=not self.standalone)
+        self.wide_header = HeaderBar(title_widget=LayoutSlot("search", hexpand=True), show_title_buttons=not self.standalone)
         self.narrow_header = HeaderBar(title_widget=Bin(), show_title_buttons=False)
         self.wide.add_top_bar(self.wide_header)
-        for i in (LayoutSlot.new("search"), self.narrow_header): self.narrow.add_bottom_bar(i)
+        for i in (LayoutSlot("search", hexpand=True), self.narrow_header): self.narrow.add_bottom_bar(i)
         if not self.standalone:
             for i in ("Default Width", "Default Height", "Maximized"): Gio.Application.get_default().lookup_action(i.lower().replace(" ", "-")).bind_property("state", self, i.lower().replace(" ", "-"), SYNC_BIND, unpack_bind, variant_bind)
         for i, n in ((self.wide, "wide"), (self.narrow, "narrow")):
@@ -345,7 +345,7 @@ class Window(Window):
         search = w.get_ancestor(Search)
         if search:
             if b == 1:
-                if any(isinstance(w, i) for i in (Gtk.Box, ViewStack, Gtk.Viewport, Clamp)):
+                if any(isinstance(w, i) for i in (Gtk.Box, Stack, Gtk.Viewport, Clamp)):
                     w.get_ancestor(Search).toggle()
                     return
             button = w if isinstance(w, Gtk.Button) else w.get_ancestor(Gtk.Button)
@@ -533,7 +533,7 @@ class Search(Bin):
     completer.set_dirs_only(True)
 
     def __init__(self):
-        super().__init__(child=ViewStack(vhomogeneous=False, hhomogeneous=False, enable_transitions=True), css_name="search")
+        super().__init__(child=Stack(transition_duration=150, hexpand=True, vhomogeneous=False, hhomogeneous=False, transition_type=StackTransitionType.CROSSFADE), css_name="search", hexpand=True)
         self.text = Gtk.Text(placeholder_text="Search", xalign=0.50, hexpand=True)
         self.preview = Gtk.ScrolledWindow(child=Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, hexpand=True), propagate_natural_width=True, vscrollbar_policy=Gtk.PolicyType.NEVER)
         self.get_child().connect("notify::visible-child-name", self.__class__.apply_class)
