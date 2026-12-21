@@ -533,7 +533,7 @@ class Search(Bin):
     completer.set_dirs_only(True)
 
     def __init__(self):
-        super().__init__(child=Stack(transition_duration=150, hexpand=True, vhomogeneous=False, hhomogeneous=False, transition_type=StackTransitionType.CROSSFADE), css_name="search", hexpand=True)
+        super().__init__(child=Stack(transition_duration=150, hexpand=True, vhomogeneous=False, hhomogeneous=False, transition_type=Gtk.StackTransitionType.CROSSFADE), css_name="search", hexpand=True)
         self.text = Gtk.Text(placeholder_text="Search", xalign=0.50, hexpand=True)
         self.preview = Gtk.ScrolledWindow(child=Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, hexpand=True), propagate_natural_width=True, vscrollbar_policy=Gtk.PolicyType.NEVER)
         self.get_child().connect("notify::visible-child-name", self.__class__.apply_class)
