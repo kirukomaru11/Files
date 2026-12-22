@@ -1884,7 +1884,7 @@ class Properties(PopupDialog):
                 Task.invoke(self.group.add, LabelRow(title="Total", label=GLib.format_size(size.total)))
             elif infos[0].is_dir:
                 row = ActionRow(title="Size")
-                spinner = Spinner()
+                spinner = Spinner(halign=Gtk.Align.END)
                 row.add_suffix(spinner)
                 Task.invoke(self.group.add, row)
                 if infos[0].is_archived:
@@ -1900,7 +1900,7 @@ class Properties(PopupDialog):
         else:
             if any(not i.is_archived and i.is_dir for i in infos):
                 row = ActionRow(title="Size")
-                spinner = Spinner()
+                spinner = Spinner(halign=Gtk.Align.END)
                 row.add_suffix(spinner)
                 Task.invoke(self.group.add, row)
                 size = 0
