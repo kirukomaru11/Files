@@ -133,10 +133,9 @@ class Window(Window):
         self.narrow_header.pack_start(tb)
         self.view.connect("create-window", self.__class__.create)
         self.view.connect("close-page", Tab.operation)
-        b = Breakpoint.new(BreakpointCondition.new_length(BreakpointConditionLengthType.MAX_WIDTH, 700, LengthUnit.PX))
-        for i in ("apply", "unapply"): b.connect(i, self.update_css_size)
-        b.add_setter(self.multi, "layout-name", "narrow")
-        self.add_breakpoint(b)
+        self.add_callback(self.remove_small, at_min_width=700)
+        self.add_callback(self.add_small, at_max_width=699)
+        self.add_setter(self.multi, "layout-name", "narrow", at_max_width=700)
         self.set_content(overview)
         for n, c in (("context", Context.activate),
                     ("new-window", Window.create),
@@ -410,10 +409,6 @@ class Window(Window):
                 w.get_ancestor(View).select(info, unselect=not Gdk.ModifierType.SHIFT_MASK in state and not Gdk.ModifierType.CONTROL_MASK in state)
                 Context.action(widget=w.get_ancestor(ListItem), action="Open in New Tab")
         elif b == 1 and not Gdk.ModifierType.SHIFT_MASK in state and not Gdk.ModifierType.CONTROL_MASK in state and not w.get_ancestor(ListItem) and w.get_ancestor(View): w.get_ancestor(View).selection.unselect_all()
-
-    def update_css_size(self, b):
-        if not self.get_current_breakpoint(): self.add_css_class("small")
-        else: self.remove_css_class("small")
 
     @staticmethod
     def on_map(self): self.view.page_changed()
