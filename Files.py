@@ -128,8 +128,8 @@ class Window(Window):
         self.wide.add_top_bar(TabBar(view=self.view.get_child()))
         overview = TabOverview(child=self.multi, enable_new_tab=True, view=self.view.get_child(), secondary_menu=default_popover.get_menu_model())
         overview.connect("create-tab", Tab.overview_create)
-        tb = TabButton(view=self.view.get_child())
-        tb.connect("clicked", self.__class__.tab_button_clicked)
+        tb = TabButton()
+        self.add_setter(tb, "view", self.view.get_child(), at_max_width=700)
         self.narrow_header.pack_start(tb)
         self.view.connect("create-window", self.__class__.create)
         self.view.connect("close-page", Tab.operation)
@@ -318,11 +318,6 @@ class Window(Window):
             else:
                 if self.search.text.get_mapped(): self.search.grab_focus()
                 else: self.search.set_editing()
-
-    @staticmethod
-    def tab_button_clicked(b):
-        if not b.get_view().get_n_pages(): Tab.create(view=b.get_view())
-        b.get_view().get_ancestor(TabOverview).set_open(not b.get_view().get_ancestor(TabOverview).get_open())
 
     @staticmethod
     def create(*_): return Window().view
