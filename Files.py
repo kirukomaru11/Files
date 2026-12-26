@@ -1523,6 +1523,8 @@ class Operation(ListObject):
 
     def do_copy(self, chunk_size=1024 * 1024, callback=None):
         old, new = self.files[0].get_string(), self.files[1].get_string()
+        if old in Thumbnailer.paintables: del Thumbnailer.paintables[old]
+        if new in Thumbnailer.paintables: del Thumbnailer.paintables[new]
         free = disk_usage(get_parent(new)).free
         archive, file = Info.get_archive(old), Info.archive_get(old)
         if archive and file and archive != file and archive != old:
@@ -1601,6 +1603,7 @@ class Operation(ListObject):
     @staticmethod
     def new_file(f):
         if exists(f): return Toast(f"{f} already exists!")
+        if f in Thumbnailer.paintables: del Thumbnailer.paintables[f]
         self = Operation(operation="New File", files=[f])
         set_contents(f)
         self.progress = 1
@@ -1624,6 +1627,8 @@ class Operation(ListObject):
 
     @staticmethod
     def move(a, b):
+        if a in Thumbnailer.paintables: del Thumbnailer.paintables[a]
+        if b in Thumbnailer.paintables: del Thumbnailer.paintables[b]
         make_dirs(get_parent(b))
         self = Operation(operation="Trash" if b.startswith(TRASH) else "Rename" if get_parent(a) == get_parent(b) else "Move", files=[a, b])
         try:
@@ -1650,6 +1655,7 @@ class Operation(ListObject):
 
     @staticmethod
     def delete(f):
+        if f in Thumbnailer.paintables: del Thumbnailer.paintables[f]
         self = Operation(operation="Delete", files=[f])
         if exists(f): delete(f)
         self.progress = 1
