@@ -124,12 +124,12 @@ class Window(Window):
         self.wide_header.pack_start(Button(icon_name="tab-new", tooltip_text="New Tab", callback=Tab.create))
         for i in self.__class__.data.read(table="Tabs", return_dict=True, force_tuple=True): Tab.create(path=i["Path"])
         for i in tabs: Tab.create(path=i)
-        if not self.view.get_selected_page(): Tab.create(view=self.view.get_child())
-        self.wide.add_top_bar(TabBar(view=self.view.get_child()))
-        overview = TabOverview(child=self.multi, enable_new_tab=True, view=self.view.get_child(), secondary_menu=default_popover.get_menu_model())
+        if not self.view.get_selected_page(): Tab.create(view=self.view)
+        self.wide.add_top_bar(TabBar(view=self.view))
+        overview = TabOverview(child=self.multi, enable_new_tab=True, view=self.view, secondary_menu=default_popover.get_menu_model())
         overview.connect("create-tab", Tab.overview_create)
         tb = TabButton()
-        self.add_setter(tb, "view", self.view.get_child(), at_max_width=700)
+        self.add_setter(tb, "view", self.view, at_max_width=700)
         self.narrow_header.pack_start(tb)
         self.view.connect("create-window", self.__class__.create)
         self.view.connect("close-page", Tab.operation)
@@ -137,6 +137,7 @@ class Window(Window):
         self.add_callback(self.add_small, at_max_width=699)
         self.add_setter(self.multi, "layout-name", "narrow", at_max_width=700)
         self.set_content(overview)
+        self.add_actions(("overview", self.__class__.toggle_overview, "<primary>o"))
         for n, c in (("context", Context.activate),
                     ("new-window", Window.create),
                     ("reopen-tab", Tab.reopen),
@@ -149,6 +150,9 @@ class Window(Window):
         else:
             self.change_fullscreen()
             self.present()
+
+    @staticmethod
+    def toggle_overview(a, p, self): self.get_content().set_open(not self.get_content().get_open())
 
     @staticmethod
     def toggle_view_mode(b, *_):
@@ -241,6 +245,8 @@ class Window(Window):
     def on_key_pressed(e, v, kc, s):
         self = e.get_widget()
         if not self: return
+        r = self.view.handle_shortcut(v, s)
+        if r: return r
         if self.get_visible_dialog(): return
         t = self.view.get_selected_page().get_child()
         view = t.get_child() if isinstance(t.get_child(), View) else False
@@ -278,7 +284,6 @@ class Window(Window):
             return True
         if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_t: return bool(Tab.create())
         if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_f: self.lookup_action("toggle-find").activate()
-        if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_o: self.get_content().set_open(not self.get_content().get_open())
         if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_minus: Context.action(action="Icon Smaller")
         if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_equal: Context.action(action="Icon Larger")
         if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_s:
