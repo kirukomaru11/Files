@@ -2525,9 +2525,10 @@ def main():
         p.extend([Path(ROOT, i) for i in HOST_ENV.get("XDG_DATA_DIRS", "/usr/local/share/:/usr/share/").split(":") if i])
         from os import environ
         paths = set()
-        for i in HOST_ENV["PATH"].split(":"): paths.add(Path(ROOT, i))
-        for i in environ["PATH"].split(":"): paths.add(i)
-        environ["PATH"] = ":".join(paths)
+        if "PATH" in HOST_ENV:
+            for i in HOST_ENV["PATH"].split(":"): paths.add(Path(ROOT, i))
+            for i in environ["PATH"].split(":"): paths.add(i)
+            environ["PATH"] = ":".join(paths)
     elif GLib.getenv("XDG_DATA_DIRS"): p.extend(GLib.getenv("XDG_DATA_DIRS").split(":"))
     for i in p: Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(Path(i, "icons"))
     App(flags = Gio.ApplicationFlags.NON_UNIQUE if GLib.getenv("TEST") else None, data=DATA_INIT, activate=App.activate, command_line=App.command_line, info=INFO, shortcuts=SHORTCUTS)
