@@ -95,7 +95,7 @@ class Window(Window):
         default_popover.add_child(icon_size, "size")
         self.menu = Button(t=Gtk.MenuButton, popover=default_popover, tooltip_text="Menu", icon_name="open-menu")
         self.multi = MultiLayoutView()
-        self.view = TabView()
+        self.view = TabView(tab_page_class=Tab)
         overlay = Gtk.Overlay(child=self.view)
         self.find = Gtk.SearchEntry(css_classes=["dark-blur-background"], placeholder_text="Find")
         self.find.connect("activate", self.__class__.do_find)
@@ -127,7 +127,7 @@ class Window(Window):
         if not self.view.get_selected_page(): Tab.create(view=self.view)
         self.wide.add_top_bar(TabBar(view=self.view))
         overview = TabOverview(child=self.multi, enable_new_tab=True, view=self.view, secondary_menu=default_popover.get_menu_model())
-        overview.connect("create-tab", Tab.overview_create)
+        overview.connect("create-tab", Tab.create)
         tb = TabButton()
         self.add_setter(tb, "view", self.view, at_max_width=700)
         self.narrow_header.pack_start(tb)
@@ -170,7 +170,7 @@ class Window(Window):
     def toggle_find(a, p):
         s = a.window.find.get_ancestor(Gtk.SearchBar)
         s.set_search_mode(not s.get_search_mode())
-        if s.get_search_mode() and Tab.current:
+        if s.get_search_mode() and Tab.current and Tab.current.get_child():
             a.window.find.set_text(Tab.current.get_child().search if Tab.current.get_child() else "")
             a.window.find.set_position(-1)
 
@@ -235,7 +235,7 @@ class Window(Window):
     @staticmethod
     def handle_entry_prompt(d):
         if not d.get_text(): return
-        tab = d.w.view.get_selected_page().get_child()
+        tab = d.w.view.get_selected_page()
         widget = d.infos[0]
         f = Path(tab.path if d.get_heading().startswith("New ") else get_parent(widget.path), d.get_text())
         if d.get_heading().startswith("Rename "): Operation.move(widget.path, f)
@@ -248,7 +248,7 @@ class Window(Window):
         r = self.view.handle_shortcut(v, s)
         if r: return r
         if self.get_visible_dialog(): return
-        t = self.view.get_selected_page().get_child()
+        t = self.view.get_selected_page()
         view = t.get_child() if isinstance(t.get_child(), View) else False
         if v == Gdk.KEY_Escape:
             if self.search.autocomplete.get_mapped(): return
@@ -294,8 +294,8 @@ class Window(Window):
         if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_w:
             Tab.operation(None, t)
             return True
-        if t and (v == Gdk.KEY_F5 or Gdk.ModifierType.CONTROL_MASK in s and Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_r):
-            Context.action(widget=t.get_child(), action="Reload")
+        if view and (v == Gdk.KEY_F5 or Gdk.ModifierType.CONTROL_MASK in s and Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_r):
+            Context.action(widget=view, action="Reload")
             return True
         if isinstance(self.get_focus(), Gtk.Editable) or isinstance(self.get_focus(), Gtk.TextView): return
         if not self.get_visible_dialog():
@@ -414,7 +414,7 @@ class Window(Window):
     def on_map(self): self.view.page_changed()
 
     def get_all_items(self, current_view=False, selected=False):
-        if current_view and hasattr(self, "view"): return [i for i in self.view.get_selected_page().get_child().get_child().get_items()]
+        if current_view and hasattr(self, "view"): return [i for i in self.view.get_selected_page().get_items()]
         selecteds = []
         if hasattr(self, "view"):
             for i in self.view:
@@ -473,7 +473,7 @@ class Window(Window):
         if w: w.remove_css_class("highlight")
         h = self.pick(x, y, Gtk.PickFlags.DEFAULT)
         h = (h.get_ancestor(ListItem) or h.get_ancestor(View)) if h else None
-        tab = self.view.get_selected_page().get_child()
+        tab = self.view.get_selected_page()
         if not tab or isinstance(tab.get_child(), View) and (tab.get_child().item.is_archived or tab.get_child().extra_status.get_visible()): return Gdk.DragAction.NONE
         if h and h.item.is_dir:
             self.highlight = h
@@ -590,8 +590,8 @@ class Search(Bin):
 
     @staticmethod
     def do_folder(b):
-        b.get_root().view.get_selected_page().get_child().path = Search.get_button_path(b)
-        b.get_root().view.get_selected_page().get_child().load()
+        b.get_root().view.get_selected_page().path = Search.get_button_path(b)
+        b.get_root().view.get_selected_page().load()
 
     def get_text(self):
         t = self.text.get_text()
@@ -640,13 +640,10 @@ class Tab(DataTab):
                 path = Path(ROOT, path)
         path = path
         super().__init__(view=view, css_name="tab", path=path)
-        self.bind_property("path", self.tab, "title", DEFAULT_BIND, self.__class__.title_bind)
+        self.bind_property("path", self, "title", DEFAULT_BIND, self.__class__.title_bind)
 
     @staticmethod
     def create(*_, view=False, path=False): return Tab(view=view, path=path)
-
-    @staticmethod
-    def overview_create(*_): return Tab.create().tab
 
     @staticmethod
     def reopen(a, *_):
@@ -658,7 +655,7 @@ class Tab(DataTab):
 
     @staticmethod
     def nav_history(b):
-        tab = b.get_root().view.get_selected_page().get_child()
+        tab = b.get_root().view.get_selected_page()
         if not b.get_sensitive() or not tab: return
         if "next" in b.get_icon_name():
             if not tab.history or tab.index >= len(tab.history): return tab.sync()
@@ -710,12 +707,10 @@ class Tab(DataTab):
 
     @staticmethod
     def operation(v=None, t=None):
-        if isinstance(t, TabPage):
-            t = t.get_child()
         view = t.get_ancestor(TabView)
         if not v:
             if hasattr(t.get_child(), "cancellable"): t.get_child().cancellable.cancel()
-            view.close_page(t.tab)
+            view.close_page(t)
         Tab.closed.append(t.path)
         view.get_root().lookup_action("reopen-tab").set_enabled(bool(Tab.closed))
 
@@ -2092,7 +2087,7 @@ class FileDialog(Window):
 
     def handle_load(self, *_):
         if self.initial_file:
-            t = self.view.get_selected_page().get_child()
+            t = self.view.get_selected_page()
             if hasattr(t.get_child(), "get_items"):
                 for i in t.get_child().get_items():
                     if i.path == self.initial_file.get_path(): i.set_selected(True)
@@ -2112,7 +2107,7 @@ class FileDialog(Window):
 
     def accept(self, overwrite=False):
         if "save" in self.operation and not self.entry.get_text(): Toast("Filename required!")
-        elif not overwrite and "save" in self.operation and exists(Path(display(self.view.get_selected_page().get_child().path), self.entry.get_text())):
+        elif not overwrite and "save" in self.operation and exists(Path(display(self.view.get_selected_page().path), self.entry.get_text())):
             p = Prompt(heading="Replace File?", callback=self.__class__.do_replace)
             p.dialog = self
             p.present(self)
@@ -2141,12 +2136,12 @@ class FileDialog(Window):
         if not self.get_content(): raise Exception
         if "save" in self.operation:
             if not self.entry.get_text(): raise Exception
-            f = Gio.File.new_for_path(Path(display(self.view.get_selected_page().get_child().path), self.entry.get_text()))
+            f = Gio.File.new_for_path(Path(display(self.view.get_selected_page().path), self.entry.get_text()))
             return (f, "") if "text" in self.operation else f
         r = self.get_all_selected_items()
         if not r:
             if "folder" in self.operation:
-                r = [self.view.get_selected_page().get_child().get_child().item]
+                r = [self.view.get_selected_page().get_child().item]
             else: raise Exception
         if self.multiple:
             f = Gdk.FileList.new_from_list([Gio.File.new_for_path(display(i.path)) for i in r])
@@ -2172,7 +2167,7 @@ class FileDialog(Window):
                     break
             if not t:
                 t = Tab.create(view=self.view, path=self.initial_folder.get_path())
-            self.view.set_selected_page(t.tab)
+            self.view.set_selected_page(t)
         if self.extra_menu or self.filters:
             m = {}
             if self.extra_menu:
@@ -2292,7 +2287,7 @@ def open_files(files=[]):
         else:
             t = Tab.create(path=path)
     Task.invoke(Window.current.present)
-    if t: Task.invoke(Window.current.view.set_selected_page, t.tab)
+    if t: Task.invoke(Window.current.view.set_selected_page, t)
 
 class App(App):
     @staticmethod
