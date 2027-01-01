@@ -530,7 +530,7 @@ class Search(Bin):
     def __init__(self):
         super().__init__(child=Stack(transition_duration=150, hexpand=True, vhomogeneous=False, hhomogeneous=False, transition_type=Gtk.StackTransitionType.CROSSFADE), css_name="search", hexpand=True)
         self.text = Gtk.Text(placeholder_text="Search", xalign=0.50, hexpand=True)
-        self.preview = ScrolledWindow(child=Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, hexpand=True), propagate_natural_width=True, vscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.preview = ScrolledWindow(child=Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, hexpand=True), vscrollbar_policy=Gtk.PolicyType.NEVER)
         self.get_child().connect("notify::visible-child-name", self.__class__.apply_class)
         self.get_child().add_named(self.preview, "Preview")
         self.get_child().add_named(Clamp(orientation=Gtk.Orientation.HORIZONTAL, child=self.text, maximum_size=650, hexpand=True), "Editing")
@@ -1809,7 +1809,7 @@ class Operations(Gtk.Revealer):
     def __init__(self):
         listview = Gtk.ListView(valign=Gtk.Align.START, factory=OperationItem.factory, model=Gtk.NoSelection(model=self.__class__.list))
         listview.set_css_classes(["navigation-sidebar"])
-        button = Button(t=Gtk.MenuButton, icon_name="accessories-text-editor", tooltip_text="Operations", popover=Gtk.Popover(autohide=False, child=ScrolledWindow(propagate_natural_height=True, child=listview, valign=Gtk.Align.START)))
+        button = Button(t=Gtk.MenuButton, icon_name="accessories-text-editor", tooltip_text="Operations", popover=Gtk.Popover(autohide=False, child=ScrolledWindow(child=listview, valign=Gtk.Align.START)))
         super().__init__(transition_duration=300, transition_type=Gtk.RevealerTransitionType.CROSSFADE, child=button, reveal_child=False)
         listview.get_model().bind_property("n-items", self, "reveal-child", DEFAULT_BIND, bool_bind)
         self.add_css_class("operations")
