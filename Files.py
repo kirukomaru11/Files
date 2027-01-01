@@ -253,9 +253,6 @@ class Window(Window):
             if self.search.text.get_mapped():
                 self.search.toggle()
                 return True
-            if "toolbar-fullscreen" in self.get_css_classes() and self.search.get_ancestor(Gtk.Revealer).get_reveal_child():
-                self.search.get_ancestor(Gtk.Revealer).set_reveal_child(False)
-                return True
             if self.find.get_mapped():
                 self.stop_find(self.find)
                 return True
@@ -2395,7 +2392,6 @@ APP_CSS = """
 .files-window view gridview child { transition: all 0.2s; padding: 0px; }
 .files-window view griditem label { padding: 0px 8px 12px 8px; }
 .files-window view :selected { background: color-mix(in srgb, var(--window-fg-color) 5%, transparent);  }
-.files-window .toolbar-fullscreen view { margin-top: 6px; }
 
 .files-window view griditem .blur-background,
 .files-window view columnview .blur-background { margin: 6px 0px 0px 6px; padding: 8px; border-radius: 100px; }
@@ -2442,7 +2438,9 @@ APP_CSS = """
 .files-window search clamp > text:focus-within { outline-width: 2px; outline-offset: -2px; outline-color: color-mix(in srgb, var(--accent-color) 50%, transparent); }
 .files-window find { margin-bottom: 6px; }
 .files-window find entry { min-width: 320px; }
-.files-window .toolbar-fullscreen find { margin-top: 6px; }
+
+.files-window.toolbar-fullscreen view,
+.files-window.toolbar-fullscreen find { margin-top: 6px; }
 """
 
 class Settings(metaclass=DictSettingMeta):
