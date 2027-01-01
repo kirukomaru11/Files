@@ -19,8 +19,8 @@ class Window(Window):
     operations = GObject.Property(type=Gtk.Widget)
     search = GObject.Property(type=Gtk.Widget)
     multi = GObject.Property(type=MultiLayoutView)
-    wide = GObject.Property(type=ToolbarView)
-    narrow = GObject.Property(type=ToolbarView)
+    wide = GObject.Property(type=ToolbarFullscreen)
+    narrow = GObject.Property(type=ToolbarFullscreen)
     wide_header = GObject.Property(type=HeaderBar)
     narrow_header = GObject.Property(type=HeaderBar)
     context_tab = GObject.Property(type=TabPage)
@@ -61,7 +61,7 @@ class Window(Window):
         self.entry_prompt.w = self.prompt.w = self
         self.entry_prompt.set_default_response("confirm")
         self.search = Search()
-        self.wide, self.narrow = [ToolbarView(content=LayoutSlot.new("content")) for _ in range(2)]
+        self.wide, self.narrow = [ToolbarFullscreen(content=LayoutSlot.new("content")) for _ in range(2)]
         for i in self.wide:
             if "bottom-bar" in i.get_css_classes(): self.wide.bind_property("reveal-bottom-bars", i, "visible", DEFAULT_BIND)
         self.next_button = Button(sensitive=False, icon_name="go-next", tooltip_text="Next", callback=Tab.nav_history)
@@ -111,9 +111,7 @@ class Window(Window):
         for i in (LayoutSlot("search", hexpand=True), self.narrow_header): self.narrow.add_bottom_bar(i)
         if not self.standalone:
             for i in ("Default Width", "Default Height", "Maximized"): Gio.Application.get_default().lookup_action(i.lower().replace(" ", "-")).bind_property("state", self, i.lower().replace(" ", "-"), SYNC_BIND, unpack_bind, variant_bind)
-        for i, n in ((self.wide, "wide"), (self.narrow, "narrow")):
-            if not self.standalone: ToolbarFullscreen(i)
-            self.multi.add_layout(Layout(content=i, name=n))
+        for i, n in ((self.wide, "wide"), (self.narrow, "narrow")): self.multi.add_layout(Layout(content=i, name=n))
         if not self.standalone: Gio.Application.get_default().lookup_action("fullscreen").connect("notify::state", self.change_fullscreen)
         for i in (self.wide_header, self.narrow_header):
             i.pack_start(LayoutSlot.new("prev"))
